@@ -14,7 +14,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Добавляем поля для идемпотентности в transactions
+    # Добавляем поля для идемпотентности в существующую таблицу
     op.add_column("transactions", sa.Column("idempotency_key", UUID(as_uuid=True), nullable=True))
     op.add_column("transactions", sa.Column("response_json", JSONB, nullable=True))
     
