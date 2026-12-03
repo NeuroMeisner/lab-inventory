@@ -77,7 +77,6 @@ async def apply_write_off(
 ) -> Package:
     pkg = await get_package_or_404(db, package_id)
     nom = pkg.nomenclature
-    old_location = pkg.location
 
     # Списание только из вскрытой упаковки в зоне использования (ТЗ)
     if pkg.opened_at is None:
@@ -90,15 +89,6 @@ async def apply_write_off(
             status_code=409,
             detail="Write-off is allowed only from the in-use zone. Move the package to a working location first.",
         )
-        # Запрет «перемещения» в то же самое место и ту же зону
-    if (
-        pkg.placement_status == "placed"
-        and payload.location == old_location
-        and (payload.zone is None or payload.zone.value == pkg.zone)
-    ):
-        raise HTTPException(status_code=409, detail="Package is already at this location")
-
-    pkg.location = payload.location
 
     if nom.tracking_mode == "per_unit":
         if amount is None or amount <= 0:
@@ -125,7 +115,6 @@ async def apply_write_off(
         type="write_off", amount=amount, comment=comment,
     ))
     return pkg
-
 
 # ---------- Модели массового списания ----------
 class WriteOffBatchItem(BaseModel):
@@ -263,6 +252,15 @@ async def update_location(
 ):
     pkg = await get_package_or_404(db, package_id)
     old_location = pkg.location
+
+    # Запрет «перемещения» в то же самое место и ту же зону
+    if (
+        pkg.placement_status == "placed"
+        and payload.location == old_location
+        and (payload.zone is None or payload.zone.value == pkg.zone)
+    ):
+        raise HTTPException(status_code=409, detail="Package is already at this location")
+
     pkg.location = payload.location
     if payload.zone is not None:
         pkg.zone = payload.zone.value
