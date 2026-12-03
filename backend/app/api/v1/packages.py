@@ -1,7 +1,8 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +24,16 @@ router = APIRouter(prefix="/packages", tags=["packages"])
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def parse_idempotency_key(raw: str | None) -> uuid.UUID | None:
+    """Принимает ключ из тела или заголовка; приводим к UUID."""
+    if not raw:
+        return None
+    try:
+        return uuid.UUID(raw)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid Idempotency-Key (must be UUID)")
 
 
 async def get_package_or_404(db: AsyncSession, package_id: int) -> Package:
@@ -74,12 +85,11 @@ def serialize_package(p: Package) -> PackageOut:
 async def apply_write_off(
     db: AsyncSession, user: User, package_id: int,
     amount: Decimal | None, grant_id: int | None, comment: str | None,
-    idempotency_key: str | None = None,
+    idempotency_key: uuid.UUID | None = None,
 ) -> tuple[Package, Transaction, bool]:
     """Применяет списание. Возвращает (упаковка, транзакция, replayed).
-    replayed=True: операция с таким idempotency_key уже выполнена —
-    коммитить нечего, клиенту возвращаем сохранённый результат."""
-    if idempotency_key:
+    replayed=True: операция с таким ключом уже выполнена — возвращаем сохранённый результат."""
+    if idempotency_key is not None:
         existing_tx = (await db.execute(
             select(Transaction).where(Transaction.idempotency_key == idempotency_key)
         )).scalar_one_or_none()
@@ -128,6 +138,7 @@ async def apply_write_off(
         "amount": float(amount) if amount is not None else None,
     }
     return pkg, tx, False
+
 
 # ---------- Модели массового списания ----------
 class WriteOffBatchItem(BaseModel):
@@ -215,20 +226,11 @@ async def create_package(
         amount=pkg.current_amount, to_location=pkg.location, comment="Package registered",
     ))
     await db.commit()
-    
-    # Явно перезагружаем все поля объекта, включая обновлённый updated_at
     await db.refresh(pkg)
     return serialize_package(pkg)
 
-# ---------- МАССОВОЕ СПИСАНИЕ (должно быть объявлено ДО маршрутов /{package_id}) ----------
-class WriteOffBatchItem(BaseModel):
-    package_id: int
-    amount: Decimal | None = None
-    grant_id: int | None = None
-    comment: str | None = None
-    idempotency_key: str | None = None
 
-
+# ---------- МАССОВОЕ СПИСАНИЕ (объявлено ДО маршрутов /{package_id}) ----------
 @router.post("/write-off-batch", response_model=WriteOffBatchResult)
 async def write_off_batch(
     payload: WriteOffBatchRequest,
@@ -241,10 +243,11 @@ async def write_off_batch(
     success = 0
     touched: list[tuple[int, int, int | None]] = []
     for item in payload.items:
+        key = parse_idempotency_key(item.idempotency_key)
         try:
             pkg, tx, replayed = await apply_write_off(
                 db, user, item.package_id, item.amount, item.grant_id, item.comment,
-                idempotency_key=item.idempotency_key,
+                idempotency_key=key,
             )
             success += 1
             if not replayed:
@@ -279,7 +282,6 @@ async def update_location(
     pkg = await get_package_or_404(db, package_id)
     old_location = pkg.location
 
-    # Запрет «перемещения» в то же самое место и ту же зону
     if (
         pkg.placement_status == "placed"
         and payload.location == old_location
@@ -359,26 +361,21 @@ async def cancel_reservation(package_id: int, db: AsyncSession = Depends(get_db)
     return serialize_package(pkg)
 
 
-class WriteOffRequest(BaseModel):
-    amount: Decimal | None = None
-    grant_id: int | None = None
-    comment: str | None = None
-    idempotency_key: str | None = None
-
-
 @router.post("/{package_id}/write-off", response_model=PackageOut)
 async def write_off(
     package_id: int,
     payload: WriteOffRequest,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
+    idempotency_header: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
+    key = parse_idempotency_key(idempotency_header or payload.idempotency_key)
     pkg, tx, replayed = await apply_write_off(
         db, user, package_id, payload.amount, payload.grant_id, payload.comment,
-        idempotency_key=payload.idempotency_key,
+        idempotency_key=key,
     )
     if replayed:
-        # Повторная досылка той же операции: ничего не меняем
+        # Идемпотентный повтор: ничего не меняем, возвращаем текущее состояние
         await db.refresh(pkg)
         return serialize_package(pkg)
     await db.commit()

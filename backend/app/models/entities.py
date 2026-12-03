@@ -1,8 +1,9 @@
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, func
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+import uuid
 
 from app.database import Base
 
@@ -94,8 +95,10 @@ class Transaction(Base):
     amount: Mapped[float | None] = mapped_column(Numeric(10, 3))
     from_location: Mapped[str | None] = mapped_column(String(50))
     to_location: Mapped[str | None] = mapped_column(String(50))
-    idempotency_key: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    response_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)  
+    idempotency_key: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True, unique=True
+    )
+    response_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     comment: Mapped[str | None] = mapped_column(Text)
 
