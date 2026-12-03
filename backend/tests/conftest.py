@@ -1,25 +1,27 @@
 import os
 
-# ВАЖНО: переменные окружения задаются до импорта приложения
-os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://lab:lab@localhost:5432/lab_test")
-os.environ.setdefault("JWT_SECRET", "test-jwt-secret")
-os.environ.setdefault("DEV_MODE", "true")
-os.environ.setdefault("SCHEDULER_ENABLED", "false")
-os.environ.setdefault("INTERNAL_API_SECRET", "test-internal-secret")
-os.environ.setdefault("BOT_TOKEN", "123456:TEST-BOT-TOKEN")
-os.environ.setdefault("GOOGLE_ADMIN_EMAILS", "admin@lab.test")
-os.environ.setdefault("TELEGRAM_BOT_WEBHOOK_URL", "")
+# Тестовое окружение задаётся ПРИНУДИТЕЛЬНО: compose может передать реальные секреты
+_base_url = os.environ.get("DATABASE_URL", "postgresql+asyncpg://lab:lab@db:5432/lab")
+os.environ["DATABASE_URL"] = _base_url.rsplit("/", 1)[0] + "/lab_test"
+os.environ["JWT_SECRET"] = "test-jwt-secret"
+os.environ["DEV_MODE"] = "true"
+os.environ["DEV_MODE_ALLOWED_IPS"] = "127.0.0.1,::1"
+os.environ["DEV_MODE_ALLOWED_EMAILS"] = "@lab.test"
+os.environ["SCHEDULER_ENABLED"] = "false"
+os.environ["INTERNAL_API_SECRET"] = "test-internal-secret"
+os.environ["BOT_TOKEN"] = "123456:TEST-BOT-TOKEN"
+os.environ["GOOGLE_ADMIN_EMAILS"] = "admin@lab.test"
+os.environ["TELEGRAM_BOT_WEBHOOK_URL"] = ""
 
-from pathlib import Path  # noqa: E402
+from pathlib import Path
 
-import pytest  # noqa: E402
-import pytest_asyncio  # noqa: E402
-from alembic import command  # noqa: E402
-from alembic.config import Config  # noqa: E402
-from httpx import ASGITransport, AsyncClient  # noqa: E402
-from sqlalchemy import text  # noqa: E402
-
-from app.database import SessionLocal, engine  # noqa: E402
+import pytest
+import pytest_asyncio
+from alembic import command
+from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -34,25 +36,45 @@ def _migrate_db():
     yield
 
 
+@pytest_asyncio.fixture
+async def _engine():
+    engine = create_async_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+    yield engine
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def dbs(_engine):
+    factory = async_sessionmaker(_engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
+        yield session
+
+
+@pytest_asyncio.fixture
+async def client(_engine):
+    """HTTP-клиент; приложение переводим на тестовый engine."""
+    import app.database as db_module
+
+    factory = async_sessionmaker(_engine, class_=AsyncSession, expire_on_commit=False)
+    old_engine, old_factory = db_module.engine, db_module.SessionLocal
+    db_module.engine = _engine
+    db_module.SessionLocal = factory
+    try:
+        from app.main import create_app
+
+        fastapi_app = create_app()
+        async with AsyncClient(transport=ASGITransport(app=fastapi_app), base_url="http://testserver") as c:
+            yield c
+    finally:
+        db_module.engine, db_module.SessionLocal = old_engine, old_factory
+
+
 @pytest_asyncio.fixture(autouse=True)
-async def _clean_db():
+async def _clean_db(_engine):
     yield
-    async with engine.begin() as conn:
+    async with _engine.begin() as conn:
         await conn.execute(text(
             "TRUNCATE transactions, packages, nomenclature, purchase_orders, "
-            "users, grants, audit_log, account_link_codes RESTART IDENTITY CASCADE"
+            "users, grants, audit_log, account_link_codes, link_attempts "
+            "RESTART IDENTITY CASCADE"
         ))
-
-
-@pytest_asyncio.fixture
-async def client():
-    from app.main import create_app
-    app = create_app()
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as c:
-        yield c
-
-
-@pytest_asyncio.fixture
-async def dbs():
-    async with SessionLocal() as session:
-        yield session

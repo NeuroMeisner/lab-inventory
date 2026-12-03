@@ -39,6 +39,13 @@ def _ip_allowed(ip: str, patterns: list[str]) -> bool:
             continue
     return False
 
+def _email_allowed(email: str, patterns: list[str]) -> bool:
+    for p in patterns:
+        if p == email:
+            return True
+        if p.startswith("@") and email.endswith(p):
+            return True  # разрешение целиком домену, например "@lab.test"
+    return False
 
 def _issue_tokens(user: User) -> TokenPair:
     return TokenPair(
@@ -60,7 +67,7 @@ async def login_google(payload: GoogleAuthRequest, request: Request, db: AsyncSe
         if not _ip_allowed(ip, settings.dev_mode_allowed_ips_list):
             raise HTTPException(status_code=403, detail=f"Development sign-in is not allowed from this address ({ip})")
         email = payload.credential[4:].strip().lower()
-        if email not in settings.dev_mode_allowed_emails_list:
+        if not _email_allowed(email, settings.dev_mode_allowed_emails_list):
             raise HTTPException(status_code=403, detail="Development sign-in is not allowed for this email")
         full_name = email.split("@")[0].replace(".", " ").title()
     else:

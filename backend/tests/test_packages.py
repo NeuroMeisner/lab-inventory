@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from helpers import create_grant, create_nomenclature, create_package, login
+from helpers import create_grant, create_nomenclature, create_package, login, open_package
 
 
 async def _setup(client):
@@ -80,6 +80,7 @@ async def test_reserve_flow(client):
 async def test_write_off_per_unit(client):
     admin, _, nom = await _setup(client)
     pkg = await create_package(client, admin, nom["id"], location="S-R01-02")
+    await open_package(client, admin, pkg["id"])
 
     r = await client.post(f"/api/v1/packages/{pkg['id']}/write-off", json={"amount": "3"}, headers=admin)
     assert r.status_code == 200
@@ -95,6 +96,7 @@ async def test_write_off_free_mode_no_amount_required(client):
     admin = await login(client, "admin@lab.test")
     nom = await create_nomenclature(client, admin, tracking_mode="free", unit="g")
     pkg = await create_package(client, admin, nom["id"], location="S-R01-02")
+    await open_package(client, admin, pkg["id"])
     r = await client.post(f"/api/v1/packages/{pkg['id']}/write-off", json={}, headers=admin)
     assert r.status_code == 200
 
@@ -104,6 +106,7 @@ async def test_low_stock_creates_purchase_order_once(client):
     nom = await create_nomenclature(client, admin, tracking_mode="by_measure", unit="mL", min_stock="5")
     pkg = await create_package(client, admin, nom["id"], nominal_amount="4", current_amount="4",
                                location="S-R01-02")
+    await open_package(client, admin, pkg["id"])
 
     await client.post(f"/api/v1/packages/{pkg['id']}/write-off", json={"amount": "1"}, headers=admin)
     orders = (await client.get("/api/v1/purchase-orders", params={"status": "ordered"}, headers=admin)).json()

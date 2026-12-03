@@ -48,3 +48,12 @@ async def create_package(client: AsyncClient, headers: dict, nomenclature_id: in
     r = await client.post("/api/v1/packages", json=payload, headers=headers)
     assert r.status_code == 201, r.text
     return r.json()
+
+async def open_package(client: AsyncClient, headers: dict, package_id: int, location: str = "L002-T01-00") -> None:
+    """Вскрыть упаковку в активной зоне — обязательный шаг перед списанием по новым правилам."""
+    r = await client.put(
+        f"/api/v1/packages/{package_id}/open",
+        json={"location": location, "zone": "in_use"},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
