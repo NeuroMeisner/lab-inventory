@@ -6,8 +6,15 @@ import type { Grant, PackageDetail, TransactionInfo } from '../api/types'
 import WriteOffPanel from '../components/WriteOffPanel'
 import MovePanel from '../components/MovePanel'
 import OpenPanel from '../components/OpenPanel'
+import StaleDataAlert from '../components/StaleDataAlert'
 import { daysUntilExpiry, isExpired } from '../utils/fefo'
+import { cacheGet, cacheSet } from '../utils/idbCache'
 import { useAuthStore } from '../store/auth'
+
+interface CachedPackage {
+  pkg: PackageDetail
+  txs: TransactionInfo[]
+}
 
 export default function PackageDetails() {
   const { id } = useParams()
@@ -20,15 +27,43 @@ export default function PackageDetails() {
   const [grants, setGrants] = useState<Grant[]>([])
   const [tab, setTab] = useState(action === 'details' ? 0 : 1)
   const [error, setError] = useState<string | null>(null)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [stale, setStale] = useState(false)
 
-  const load = useCallback(() => {
-    api.get(`/packages/${id}`).then((r) => setPkg(r.data)).catch((e) => setError(errorDetail(e)))
-    api.get('/transactions', { params: { package_id: id, limit: 50 } }).then((r) => setTxs(r.data.items)).catch(() => {})
-  }, [id])
+  const cacheKey = `pkg:${id}`
+
+  const load = useCallback(async () => {
+    try {
+      const [p, t] = await Promise.all([
+        api.get(`/packages/${id}`),
+        api.get('/transactions', { params: { package_id: id, limit: 50 } }),
+      ])
+      setPkg(p.data)
+      setTxs(t.data.items)
+      setError(null)
+      setStale(false)
+      setSavedAt(Date.now())
+      await cacheSet(cacheKey, { pkg: p.data, txs: t.data.items } satisfies CachedPackage)
+    } catch (e) {
+      const cached = await cacheGet<CachedPackage>(cacheKey)
+      if (cached) {
+        setPkg(cached.value.pkg)
+        setTxs(cached.value.txs)
+        setSavedAt(cached.savedAt)
+        setStale(true)
+        setError(null)
+      } else {
+        setError(errorDetail(e))
+      }
+    }
+  }, [id, cacheKey])
 
   useEffect(() => {
     load()
     api.get('/grants').then((r) => setGrants(r.data)).catch(() => {})
+    const onOnline = () => load()
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
   }, [load])
 
   if (error) return <Alert severity="error">{error}</Alert>
@@ -47,6 +82,8 @@ export default function PackageDetails() {
 
   return (
     <Stack spacing={2}>
+      {stale && <StaleDataAlert savedAt={savedAt} onRefresh={() => load()} />}
+
       <Box>
         <Typography variant="h5">{pkg.nomenclature_name}</Typography>
         <Typography variant="body2" color="text.secondary">
@@ -57,7 +94,6 @@ export default function PackageDetails() {
       {expired && <Alert severity="error">This package is EXPIRED ({pkg.expiry_date}). Using it is not recommended, but not blocked.</Alert>}
       {!expired && days != null && days <= 30 && <Alert severity="warning">Expiry in {days} day(s): {pkg.expiry_date}</Alert>}
 
-      {/* Ключевые поля крупно */}
       <Box
         sx={{
           display: 'grid',
@@ -108,7 +144,6 @@ export default function PackageDetails() {
 
       <Divider />
 
-      {/* Главное действие — Write off — наверху, не спрятано под вкладкой */}
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         <Button
           variant="contained"

@@ -12,12 +12,12 @@ import CategoryIcon from '@mui/icons-material/Category'
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner'
 import LogoutIcon from '@mui/icons-material/Logout'
 import LinkIcon from '@mui/icons-material/Link'
-import { api } from '../api/client'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/auth'
 import { useOutboxStore } from '../store/outbox'
 import { useServerMeta } from '../hooks/useServerMeta'
 import OutboxManager from './OutboxManager'
+import { api } from '../api/client'
 
 const NAV_ITEMS = [
   { label: 'Home', icon: <HomeIcon />, value: '/' },
@@ -33,11 +33,9 @@ export default function Layout() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const outboxCount = useOutboxStore((s) => s.items.length)
-  const lastError = useOutboxStore((s) => s.lastError)
   const failedCount = useOutboxStore((s) => s.failed.length)
   const [outboxOpen, setOutboxOpen] = useState(false)
   const meta = useServerMeta()
-  const lastError = useOutboxStore((s) => s.lastError)
   const [online, setOnline] = useState(navigator.onLine)
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null)
 
@@ -52,7 +50,6 @@ export default function Layout() {
     }
   }, [])
 
-  // Активная вкладка: точное совпадение или вложенный путь
   const activeValue =
     NAV_ITEMS.find((n) => n.value === location.pathname)?.value ??
     NAV_ITEMS.find((n) => n.value !== '/' && location.pathname.startsWith(n.value))?.value ??
@@ -121,11 +118,6 @@ export default function Layout() {
           Offline — changes will sync automatically when connection returns.
         </Alert>
       )}
-      {lastError && (
-        <Alert severity="error" square sx={{ borderRadius: 0 }}>
-          Some actions were rejected: {lastError}
-        </Alert>
-      )}
 
       <Container maxWidth="md" sx={{ pt: 2 }}>
         <Outlet />
@@ -161,7 +153,8 @@ export default function Layout() {
           )}
         </BottomNavigation>
       </Paper>
-      <OutboxManager open={outboxOpen} onClose={() => setOutboxOpen(false)} />      
+
+      <OutboxManager open={outboxOpen} onClose={() => setOutboxOpen(false)} />
     </Box>
   )
 }
