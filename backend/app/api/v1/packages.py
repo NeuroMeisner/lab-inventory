@@ -74,21 +74,26 @@ def serialize_package(p: Package) -> PackageOut:
 async def apply_write_off(
     db: AsyncSession, user: User, package_id: int,
     amount: Decimal | None, grant_id: int | None, comment: str | None,
-) -> Package:
+    idempotency_key: str | None = None,
+) -> tuple[Package, Transaction, bool]:
+    """Применяет списание. Возвращает (упаковка, транзакция, replayed).
+    replayed=True: операция с таким idempotency_key уже выполнена —
+    коммитить нечего, клиенту возвращаем сохранённый результат."""
+    if idempotency_key:
+        existing_tx = (await db.execute(
+            select(Transaction).where(Transaction.idempotency_key == idempotency_key)
+        )).scalar_one_or_none()
+        if existing_tx is not None:
+            pkg = await get_package_or_404(db, existing_tx.package_id)
+            return pkg, existing_tx, True
+
     pkg = await get_package_or_404(db, package_id)
     nom = pkg.nomenclature
 
-    # Списание только из вскрытой упаковки в зоне использования (ТЗ)
     if pkg.opened_at is None:
-        raise HTTPException(
-            status_code=409,
-            detail="Package is sealed. Open it first (Open package), then write off.",
-        )
+        raise HTTPException(status_code=409, detail="Package is sealed. Open it first (Open package), then write off.")
     if pkg.zone != "in_use":
-        raise HTTPException(
-            status_code=409,
-            detail="Write-off is allowed only from the in-use zone. Move the package to a working location first.",
-        )
+        raise HTTPException(status_code=409, detail="Write-off is allowed only from the in-use zone. Move the package to a working location first.")
 
     if nom.tracking_mode == "per_unit":
         if amount is None or amount <= 0:
@@ -110,11 +115,19 @@ async def apply_write_off(
     if resolved_grant is not None and await db.get(Grant, resolved_grant) is None:
         raise HTTPException(status_code=404, detail="Grant not found")
 
-    db.add(Transaction(
+    tx = Transaction(
         package_id=pkg.id, user_id=user.id, grant_id=resolved_grant,
         type="write_off", amount=amount, comment=comment,
-    ))
-    return pkg
+        idempotency_key=idempotency_key,
+    )
+    db.add(tx)
+    await db.flush()
+    tx.response_json = {
+        "transaction_id": tx.id,
+        "package_id": pkg.id,
+        "amount": float(amount) if amount is not None else None,
+    }
+    return pkg, tx, False
 
 # ---------- Модели массового списания ----------
 class WriteOffBatchItem(BaseModel):
@@ -122,6 +135,7 @@ class WriteOffBatchItem(BaseModel):
     amount: Decimal | None = None
     grant_id: int | None = None
     comment: str | None = None
+    idempotency_key: str | None = None
 
 
 class WriteOffBatchRequest(BaseModel):
@@ -207,6 +221,14 @@ async def create_package(
     return serialize_package(pkg)
 
 # ---------- МАССОВОЕ СПИСАНИЕ (должно быть объявлено ДО маршрутов /{package_id}) ----------
+class WriteOffBatchItem(BaseModel):
+    package_id: int
+    amount: Decimal | None = None
+    grant_id: int | None = None
+    comment: str | None = None
+    idempotency_key: str | None = None
+
+
 @router.post("/write-off-batch", response_model=WriteOffBatchResult)
 async def write_off_batch(
     payload: WriteOffBatchRequest,
@@ -220,9 +242,13 @@ async def write_off_batch(
     touched: list[tuple[int, int, int | None]] = []
     for item in payload.items:
         try:
-            pkg = await apply_write_off(db, user, item.package_id, item.amount, item.grant_id, item.comment)
+            pkg, tx, replayed = await apply_write_off(
+                db, user, item.package_id, item.amount, item.grant_id, item.comment,
+                idempotency_key=item.idempotency_key,
+            )
             success += 1
-            touched.append((pkg.nomenclature_id, user.id, item.grant_id if item.grant_id is not None else pkg.grant_id))
+            if not replayed:
+                touched.append((pkg.nomenclature_id, user.id, item.grant_id if item.grant_id is not None else pkg.grant_id))
         except HTTPException as exc:
             failed.append(WriteOffBatchFailure(package_id=item.package_id, detail=str(exc.detail)))
     await db.commit()
@@ -333,6 +359,13 @@ async def cancel_reservation(package_id: int, db: AsyncSession = Depends(get_db)
     return serialize_package(pkg)
 
 
+class WriteOffRequest(BaseModel):
+    amount: Decimal | None = None
+    grant_id: int | None = None
+    comment: str | None = None
+    idempotency_key: str | None = None
+
+
 @router.post("/{package_id}/write-off", response_model=PackageOut)
 async def write_off(
     package_id: int,
@@ -340,7 +373,14 @@ async def write_off(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    pkg = await apply_write_off(db, user, package_id, payload.amount, payload.grant_id, payload.comment)
+    pkg, tx, replayed = await apply_write_off(
+        db, user, package_id, payload.amount, payload.grant_id, payload.comment,
+        idempotency_key=payload.idempotency_key,
+    )
+    if replayed:
+        # Повторная досылка той же операции: ничего не меняем
+        await db.refresh(pkg)
+        return serialize_package(pkg)
     await db.commit()
     grant_id = payload.grant_id if payload.grant_id is not None else pkg.grant_id
     await handle_low_stock(db, pkg.nomenclature_id, user.id, grant_id)

@@ -180,6 +180,7 @@ class WriteOffRequest(BaseModel):
     amount: Decimal | None = None
     grant_id: int | None = None
     comment: str | None = None
+    idempotency_key: str | None = None
 
 
 class PackageOut(BaseModel):

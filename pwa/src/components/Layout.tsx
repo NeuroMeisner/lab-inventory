@@ -17,6 +17,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/auth'
 import { useOutboxStore } from '../store/outbox'
 import { useServerMeta } from '../hooks/useServerMeta'
+import OutboxManager from './OutboxManager'
 
 const NAV_ITEMS = [
   { label: 'Home', icon: <HomeIcon />, value: '/' },
@@ -32,6 +33,9 @@ export default function Layout() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const outboxCount = useOutboxStore((s) => s.items.length)
+  const lastError = useOutboxStore((s) => s.lastError)
+  const failedCount = useOutboxStore((s) => s.failed.length)
+  const [outboxOpen, setOutboxOpen] = useState(false)
   const meta = useServerMeta()
   const lastError = useOutboxStore((s) => s.lastError)
   const [online, setOnline] = useState(navigator.onLine)
@@ -65,8 +69,15 @@ export default function Layout() {
             Lab Inventory
           </Typography>
           {!online && <Chip size="small" color="warning" icon={<CloudOffIcon />} label="Offline" />}
-          {outboxCount > 0 && (
-            <Chip size="small" color="secondary" icon={<UploadFileIcon />} label={outboxCount} />
+          {outboxCount + failedCount > 0 && (
+            <Chip
+              size="small"
+              color={failedCount > 0 ? 'error' : 'secondary'}
+              icon={<UploadFileIcon />}
+              label={outboxCount + failedCount}
+              onClick={() => setOutboxOpen(true)}
+              sx={{ cursor: 'pointer' }}
+            />
           )}
           <IconButton onClick={(e) => setMenuAnchor(e.currentTarget)} size="small" aria-label="Account menu">
             <Avatar sx={{ width: 32, height: 32, bgcolor: 'secondary.main', fontSize: 14 }}>{initials}</Avatar>
@@ -150,6 +161,7 @@ export default function Layout() {
           )}
         </BottomNavigation>
       </Paper>
+      <OutboxManager open={outboxOpen} onClose={() => setOutboxOpen(false)} />      
     </Box>
   )
 }
