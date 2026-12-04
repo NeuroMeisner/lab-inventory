@@ -40,10 +40,19 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    conn = op.get_bind()
+    role_exists = conn.execute(sa.text("SELECT 1 FROM pg_roles WHERE rolname = 'lab_app'")).scalar()
+    if not role_exists:
+        return
+
     op.execute("ALTER DEFAULT PRIVILEGES FOR ROLE lab IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM lab_app")
     op.execute("ALTER DEFAULT PRIVILEGES FOR ROLE lab IN SCHEMA public REVOKE USAGE, SELECT ON SEQUENCES FROM lab_app")
     op.execute("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM lab_app")
     op.execute("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM lab_app")
     op.execute("REVOKE USAGE ON SCHEMA public FROM lab_app")
     op.execute("DO $$ BEGIN EXECUTE format('REVOKE CONNECT ON DATABASE %I FROM lab_app', current_database()); END $$;")
-    op.execute("DROP ROLE IF EXISTS lab_app")
+
+    # Роль НЕ удаляем: она кластерная и используется в других БД (например, lab).
+    # DROP ROLE здесь упал бы с "cannot be dropped because some objects depend on it",
+    # что ломает тестовый цикл downgrade -> upgrade.
+    # Полное удаление — вручную и в каждой БД: DROP OWNED BY lab_app; затем DROP ROLE lab_app;
