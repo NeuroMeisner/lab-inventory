@@ -158,6 +158,11 @@ export default function PackageDetails() {
           <Button size="large" onClick={() => navigate(`/package/${pkg.id}?action=open`)}>Open</Button>
         )}
         <Button size="large" onClick={() => navigate(`/package/${pkg.id}?action=move`)}>Move</Button>
+        {user?.role === 'admin' && (
+          <Button size="large" color="warning" onClick={() => navigate(`/package/${pkg.id}?action=correction`)}>
+            Correct
+          </Button>
+        )}
       </Stack>
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable">
@@ -169,11 +174,6 @@ export default function PackageDetails() {
       {tab === 1 && action === 'write-off' && <WriteOffPanel pkg={pkg} grants={grants} onDone={load} />}
       {tab === 1 && action === 'open' && <OpenPanel pkg={pkg} onDone={load} />}
       {tab === 1 && action === 'move' && <MovePanel pkg={pkg} onDone={load} />}
-        {user?.role === 'admin' && (
-          <Button size="large" color="warning" onClick={() => navigate(`/package/${pkg.id}?action=correction`)}>
-            Correct
-          </Button>
-        )}
       {tab === 1 && action === 'correction' && <CorrectionPanel pkg={pkg} onDone={load} />}
       {tab === 1 && !['write-off', 'open', 'move', 'correction'].includes(action) && (
         <Typography variant="body2" color="text.secondary">
