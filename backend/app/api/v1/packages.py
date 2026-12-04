@@ -125,18 +125,18 @@ async def apply_write_off(
     if resolved_grant is not None and await db.get(Grant, resolved_grant) is None:
         raise HTTPException(status_code=404, detail="Grant not found")
 
+    # response_json заполняем ДО вставки: после INSERT менять строку журнала
+    # запрещено правами БД (append-only, Шаг 4).
     tx = Transaction(
         package_id=pkg.id, user_id=user.id, grant_id=resolved_grant,
         type="write_off", amount=amount, comment=comment,
         idempotency_key=idempotency_key,
+        response_json={
+            "package_id": pkg.id,
+            "amount": float(amount) if amount is not None else None,
+        },
     )
     db.add(tx)
-    await db.flush()
-    tx.response_json = {
-        "transaction_id": tx.id,
-        "package_id": pkg.id,
-        "amount": float(amount) if amount is not None else None,
-    }
     return pkg, tx, False
 
 

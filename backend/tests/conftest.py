@@ -1,8 +1,13 @@
 import os
+from urllib.parse import urlsplit, urlunsplit
 
-# Тестовое окружение задаётся ПРИНУДИТЕЛЬНО: compose может передать реальные секреты
+# Тесты всегда работают под ВЛАДЕЛЬЦЕМ схемы (lab): миграции и TRUNCATE требуют
+# DDL-прав, которых у прикладной роли lab_app намеренно нет (Шаг 4).
 _base_url = os.environ.get("DATABASE_URL", "postgresql+asyncpg://lab:lab@db:5432/lab")
-os.environ["DATABASE_URL"] = _base_url.rsplit("/", 1)[0] + "/lab_test"
+_parts = urlsplit(_base_url)
+os.environ["DATABASE_URL"] = urlunsplit(
+    _parts._replace(netloc=f"lab:lab@{_parts.hostname}:{_parts.port or 5432}", path="/lab_test")
+)
 os.environ["JWT_SECRET"] = "test-jwt-secret"
 os.environ["DEV_MODE"] = "true"
 os.environ["DEV_MODE_ALLOWED_IPS"] = "127.0.0.1,::1"

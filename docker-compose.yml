@@ -25,6 +25,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql+asyncpg://lab:lab@db:5432/lab
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-lab-app-pilot}
     command: sh -c "alembic upgrade head && python seed.py --if-empty"
 
   backend:
@@ -36,7 +37,8 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL: postgresql+asyncpg://lab:lab@db:5432/lab
+      DATABASE_URL: postgresql+asyncpg://lab_app:${APP_DB_PASSWORD:-lab-app-pilot}@db:5432/lab
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-lab-app-pilot}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       DEV_MODE: ${DEV_MODE:-false}
       DEV_MODE_ALLOWED_IPS: ${DEV_MODE_ALLOWED_IPS:-}
