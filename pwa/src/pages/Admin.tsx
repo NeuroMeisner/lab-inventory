@@ -4,7 +4,7 @@ import {
   Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, errorDetail } from '../api/client'
 import type { Grant, Nomenclature, PackageInfo, TransactionInfo, User } from '../api/types'
 import { downloadCsv } from '../utils/csv'
@@ -12,12 +12,14 @@ import { useAuthStore } from '../store/auth'
 
 const TABS = ['Nomenclature', 'Packages', 'Transactions', 'Users', 'Grants', 'Reports']
 
+
 export default function Admin() {
   const user = useAuthStore((s) => s.user)
   const [params, setParams] = useSearchParams()
   const tabParam = Number(params.get('tab') ?? '0')
   const tab = Number.isFinite(tabParam) && tabParam >= 0 && tabParam < TABS.length ? tabParam : 0
   const setTab = (v: number) => setParams({ tab: String(v) })
+  const navigate = useNavigate()
 
   const [message, setMessage] = useState<string | null>(null)
   const [messageSeverity, setMessageSeverity] = useState<'success' | 'error' | 'warning'>('success')
@@ -215,7 +217,7 @@ export default function Admin() {
         <Table size="small">
           <TableHead><TableRow>
             <TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Amount</TableCell>
-            <TableCell>Zone</TableCell><TableCell>Location</TableCell><TableCell>Status</TableCell>
+            <TableCell>Zone</TableCell><TableCell>Location</TableCell><TableCell>Status</TableCell><TableCell />
           </TableRow></TableHead>
           <TableBody>
             {packages.map((p) => (
@@ -223,6 +225,11 @@ export default function Admin() {
                 <TableCell>{p.display_code}</TableCell><TableCell>{p.nomenclature_name}</TableCell>
                 <TableCell>{p.current_amount ?? '—'}/{p.nominal_amount ?? '—'}</TableCell>
                 <TableCell>{p.zone}</TableCell><TableCell>{p.location ?? '—'}</TableCell><TableCell>{p.placement_status}</TableCell>
+                <TableCell>
+                  <Button size="small" color="warning" onClick={() => navigate(`/package/${p.id}?action=correction`)}>
+                    Correct
+                  </Button>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -11,10 +11,10 @@ from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user, require_admin
 from app.config import settings
 from app.database import get_db
-from app.models import Grant, Nomenclature, Package, Transaction, User
+from app.models import AuditLog, Grant, Nomenclature, Package, Transaction, User
 from app.schemas import (
     LocationUpdate, OpenPackageRequest, PackageCreate, PackageDetail, PackageOut, PackagePage,
-    NomenclatureOut, WriteOffRequest,
+    NomenclatureOut, WriteOffRequest, CorrectionRequest,
 )
 from app.services.codes import build_datamatrix_content
 from app.services.inventory import handle_low_stock
@@ -381,5 +381,41 @@ async def write_off(
     await db.commit()
     grant_id = payload.grant_id if payload.grant_id is not None else pkg.grant_id
     await handle_low_stock(db, pkg.nomenclature_id, user.id, grant_id)
+    await db.refresh(pkg)
+    return serialize_package(pkg)
+
+@router.post("/{package_id}/correction", response_model=PackageOut)
+async def correct_package(
+    package_id: int,
+    payload: CorrectionRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Коррекция остатка админом: только НОВАЯ строка журнала + аудит с причиной."""
+    pkg = await get_package_or_404(db, package_id)
+    nom = pkg.nomenclature
+
+    if payload.new_amount < 0:
+        raise HTTPException(status_code=400, detail="new_amount must be >= 0")
+    if nom.tracking_mode == "per_unit" and payload.new_amount % 1 != 0:
+        raise HTTPException(status_code=400, detail="new_amount must be a whole number for per-unit items")
+
+    old = pkg.current_amount
+    old_d = Decimal(str(old)) if old is not None else Decimal("0")
+    delta = payload.new_amount - old_d
+    pkg.current_amount = payload.new_amount
+
+    db.add(Transaction(
+        package_id=pkg.id, user_id=admin.id, grant_id=pkg.grant_id,
+        type="correction", amount=delta, comment=payload.reason,
+    ))
+    db.add(AuditLog(
+        entity_type="package", entity_id=pkg.id, field_name="current_amount",
+        old_value=str(old) if old is not None else None,
+        new_value=str(payload.new_amount),
+        changed_by_id=admin.id, reason=payload.reason,
+    ))
+    await db.commit()
+    await handle_low_stock(db, pkg.nomenclature_id, admin.id, pkg.grant_id)
     await db.refresh(pkg)
     return serialize_package(pkg)

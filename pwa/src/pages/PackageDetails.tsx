@@ -10,6 +10,7 @@ import StaleDataAlert from '../components/StaleDataAlert'
 import { daysUntilExpiry, isExpired } from '../utils/fefo'
 import { cacheGet, cacheSet } from '../utils/idbCache'
 import { useAuthStore } from '../store/auth'
+import CorrectionPanel from '../components/CorrectionPanel'
 
 interface CachedPackage {
   pkg: PackageDetail
@@ -168,7 +169,13 @@ export default function PackageDetails() {
       {tab === 1 && action === 'write-off' && <WriteOffPanel pkg={pkg} grants={grants} onDone={load} />}
       {tab === 1 && action === 'open' && <OpenPanel pkg={pkg} onDone={load} />}
       {tab === 1 && action === 'move' && <MovePanel pkg={pkg} onDone={load} />}
-      {tab === 1 && !['write-off', 'open', 'move'].includes(action) && (
+        {user?.role === 'admin' && (
+          <Button size="large" color="warning" onClick={() => navigate(`/package/${pkg.id}?action=correction`)}>
+            Correct
+          </Button>
+        )}
+      {tab === 1 && action === 'correction' && <CorrectionPanel pkg={pkg} onDone={load} />}
+      {tab === 1 && !['write-off', 'open', 'move', 'correction'].includes(action) && (
         <Typography variant="body2" color="text.secondary">
           Choose an action above.
         </Typography>

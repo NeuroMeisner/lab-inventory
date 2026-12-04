@@ -182,6 +182,9 @@ class WriteOffRequest(BaseModel):
     comment: str | None = None
     idempotency_key: str | None = None
 
+class CorrectionRequest(BaseModel):
+    new_amount: Decimal
+    reason: str = Field(min_length=3, max_length=500)
 
 class PackageOut(BaseModel):
     id: int
