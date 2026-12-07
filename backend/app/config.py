@@ -12,11 +12,24 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production"
     access_token_ttl_minutes: int = 60
     refresh_token_ttl_days: int = 30
-    dev_mode: bool = False
-    dev_mode_allowed_ips: str = ""
-    dev_mode_allowed_emails: str = ""
-    google_client_id: str = ""
-    google_admin_emails: str = ""
+    # Keycloak
+    keycloak_internal_url: str = "http://keycloak:8080/auth"
+    keycloak_public_url: str = "https://lab.biophotonicsskoltech.ru/auth"
+    keycloak_realm: str = "lab"
+    keycloak_client_id: str = "lab-pwa"
+    initial_admin_emails: str = ""
+
+    @property
+    def initial_admin_emails_list(self) -> list[str]:
+        return [e.strip().lower() for e in self.initial_admin_emails.split(",") if e.strip()]
+
+    @property
+    def keycloak_jwks_url(self) -> str:
+        return f"{self.keycloak_internal_url}/realms/{self.keycloak_realm}/protocol/openid-connect/certs"
+
+    @property
+    def keycloak_issuer(self) -> str:
+        return f"{self.keycloak_public_url}/realms/{self.keycloak_realm}"
 
     # Telegram / bot integration
     bot_token: str = ""

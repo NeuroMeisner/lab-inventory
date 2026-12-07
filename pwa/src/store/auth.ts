@@ -1,41 +1,42 @@
-import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import { api } from '../api/client'
-import type { User } from '../api/types'
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { keycloak } from '../utils/keycloak';
 
 interface AuthState {
-  user: User | null
-  accessToken: string | null
-  refreshToken: string | null
-  loginGoogle: (credential: string) => Promise<void>
-  refreshMe: () => Promise<void>
-  setTokens: (access: string, refresh: string) => void
-  logout: () => void
+  isAuthenticated: boolean;
+  user: { email: string; name: string; role: string } | null;
+  init: () => Promise<void>;
+  login: () => void;
+  logout: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
+      isAuthenticated: false,
       user: null,
-      accessToken: null,
-      refreshToken: null,
-
-      loginGoogle: async (credential: string) => {
-        const { data } = await api.post('/auth/google', { credential })
-        set({ accessToken: data.access_token, refreshToken: data.refresh_token })
-        const me = await api.get('/users/me')
-        set({ user: me.data })
+      init: async () => {
+        if (keycloak.authenticated && keycloak.tokenParsed) {
+          set({
+            isAuthenticated: true,
+            user: {
+              email: keycloak.tokenParsed.email || '',
+              name: keycloak.tokenParsed.name || keycloak.tokenParsed.preferred_username || '',
+              role: keycloak.tokenParsed.role || 'user',
+            },
+          });
+        }
       },
-
-      refreshMe: async () => {
-        const me = await api.get('/users/me')
-        set({ user: me.data })
+      login: () => {
+        keycloak.login();
       },
-
-      setTokens: (access, refresh) => set({ accessToken: access, refreshToken: refresh }),
-
-      logout: () => set({ user: null, accessToken: null, refreshToken: null }),
+      logout: () => {
+        keycloak.logout({ redirectUri: window.location.origin });
+        set({ isAuthenticated: false, user: null });
+      },
     }),
-    { name: 'lab-auth' },
-  ),
-)
+    {
+      name: 'lab-auth',
+    }
+  )
+);

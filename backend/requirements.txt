@@ -11,3 +11,5 @@ httpx
 APScheduler
 pytest
 pytest-asyncio
+PyJWT>=2.8.0
+cryptography>=44
