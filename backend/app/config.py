@@ -12,9 +12,24 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production"
     access_token_ttl_minutes: int = 60
     refresh_token_ttl_days: int = 30
+    # Совместимость: поля используются в /meta и в баннере PWA.
+    # dev_mode выключен — вход теперь только через Keycloak.
+    dev_mode: bool = False
+    dev_mode_allowed_ips: str = ""
+    dev_mode_allowed_emails: str = ""
+    google_client_id: str = ""
+
+    @property
+    def dev_mode_allowed_ips_list(self) -> list[str]:
+        return [s.strip() for s in self.dev_mode_allowed_ips.split(",") if s.strip()]
+
+    @property
+    def dev_mode_allowed_emails_list(self) -> list[str]:
+        return [s.strip().lower() for s in self.dev_mode_allowed_emails.split(",") if s.strip()]
     # Keycloak
     keycloak_internal_url: str = "http://keycloak:8080/auth"
-    keycloak_public_url: str = "https://lab.biophotonicsskoltech.ru/auth"
+    public_origin: str = "https://localhost"
+    keycloak_public_url: str = ""
     keycloak_realm: str = "lab"
     keycloak_client_id: str = "lab-pwa"
     initial_admin_emails: str = ""
@@ -28,8 +43,13 @@ class Settings(BaseSettings):
         return f"{self.keycloak_internal_url}/realms/{self.keycloak_realm}/protocol/openid-connect/certs"
 
     @property
+    def keycloak_public_base(self) -> str:
+        base = self.keycloak_public_url or f"{self.public_origin.rstrip('/')}/auth"
+        return base.rstrip("/")
+
+    @property
     def keycloak_issuer(self) -> str:
-        return f"{self.keycloak_public_url}/realms/{self.keycloak_realm}"
+        return f"{self.keycloak_public_base}/realms/{self.keycloak_realm}"
 
     # Telegram / bot integration
     bot_token: str = ""

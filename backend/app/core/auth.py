@@ -19,12 +19,10 @@ def _client() -> PyJWKClient:
 
 
 async def verify_keycloak_token(token: str) -> dict:
-    """Проверяет подпись (JWKS), издателя и клиента. Аудиторию не проверяем:
-    Keycloak по умолчанию кладёт в aud значение 'account'."""
+    """Проверяем подпись через JWKS, издателя и клиента.
+    Аудиторию не проверяем: Keycloak по умолчанию кладёт в aud 'account'."""
     try:
-        signing_key = await anyio.to_thread.run_sync(
-            _client().get_signing_key_from_jwt, token
-        )
+        signing_key = await anyio.to_thread.run_sync(_client().get_signing_key_from_jwt, token)
         payload = jwt.decode(
             token,
             signing_key.key,
@@ -46,7 +44,6 @@ async def get_current_user_from_keycloak(request: Request, db: AsyncSession) -> 
         raise HTTPException(status_code=401, detail="Missing token")
 
     payload = await verify_keycloak_token(auth_header.split(" ", 1)[1])
-
     email = (payload.get("email") or "").strip().lower()
     if not email:
         raise HTTPException(status_code=401, detail="Email not in token")
@@ -65,5 +62,4 @@ async def get_current_user_from_keycloak(request: Request, db: AsyncSession) -> 
 
     if not user.is_active:
         raise HTTPException(status_code=403, detail="User is deactivated")
-
     return user

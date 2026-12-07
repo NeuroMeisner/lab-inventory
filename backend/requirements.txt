@@ -5,11 +5,10 @@ asyncpg
 alembic
 pydantic
 pydantic-settings
-PyJWT
+PyJWT>=2.8.0
 google-auth
 httpx
 APScheduler
 pytest
 pytest-asyncio
-PyJWT>=2.8.0
 cryptography>=44

@@ -38,6 +38,13 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: postgresql+asyncpg://lab_app:${APP_DB_PASSWORD:-lab-app-pilot}@db:5432/lab
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+      KEYCLOAK_PUBLIC_URL: ${PUBLIC_ORIGIN}/auth
+      CORS_ORIGINS: ${PUBLIC_ORIGIN}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-lab}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-lab-pwa}
+      INITIAL_ADMIN_EMAILS: ${INITIAL_ADMIN_EMAILS}      
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-lab-app-pilot}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       DEV_MODE: ${DEV_MODE:-false}
@@ -48,8 +55,6 @@ services:
       BOT_TOKEN: ${BOT_TOKEN:-}
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-change-me-internal-secret}
       TELEGRAM_BOT_WEBHOOK_URL: ${TELEGRAM_BOT_WEBHOOK_URL:-http://telegram-bot:8080/bot/webhook}
-      PWA_PUBLIC_URL: ${PWA_PUBLIC_URL:-https://lab.example.ru}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:4173}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@lab.test}
     expose:
       - "8000"
@@ -103,7 +108,7 @@ services:
       - "443:443"
       - "80:80"
     volumes:
-      - ./infra/certs:/etc/nginx/certs:ro
+      - ${CERTS_DIR:-./infra/certs}:/etc/nginx/certs:ro
 
   keycloak-db:
     image: postgres:15-alpine
@@ -136,7 +141,7 @@ services:
       KC_HTTP_RELATIVE_PATH: /auth
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
-      KC_HOSTNAME: ${PWA_PUBLIC_URL:-https://lab.biophotonicsskoltech.ru}
+      KC_HOSTNAME: ${PUBLIC_ORIGIN}/auth
       KC_HEALTH_ENABLED: "true"
     expose:
       - 8080
