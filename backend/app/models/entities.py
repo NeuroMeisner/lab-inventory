@@ -52,6 +52,10 @@ class Nomenclature(Base):
     is_hazardous: Mapped[bool] = mapped_column(Boolean, default=False)
     sds_link: Mapped[str | None] = mapped_column(Text)
     manufacturer_code: Mapped[str | None] = mapped_column(String(100))
+    manufacturer: Mapped[str | None] = mapped_column(String(100))
+    description: Mapped[str | None] = mapped_column(Text)
+    pack_size: Mapped[float | None] = mapped_column(Numeric(10, 3))
+    external_id: Mapped[str | None] = mapped_column(String(50), unique=True)
     nomenclature_code: Mapped[str] = mapped_column(String(14), unique=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

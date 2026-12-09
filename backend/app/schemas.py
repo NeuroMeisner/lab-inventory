@@ -112,6 +112,10 @@ class NomenclatureCreate(BaseModel):
     is_hazardous: bool = False
     sds_link: str | None = None
     manufacturer_code: str | None = Field(default=None, max_length=100)
+    manufacturer: str | None = Field(default=None, max_length=100)
+    description: str | None = None
+    pack_size: Decimal | None = None
+    external_id: str | None = Field(default=None, max_length=50)
 
 
 class NomenclatureUpdate(BaseModel):
@@ -126,6 +130,10 @@ class NomenclatureUpdate(BaseModel):
     is_hazardous: bool | None = None
     sds_link: str | None = None
     manufacturer_code: str | None = None
+    manufacturer: str | None = None
+    description: str | None = None
+    pack_size: Decimal | None = None
+    external_id: str | None = None
 
 
 class NomenclatureOut(BaseModel):
@@ -143,6 +151,10 @@ class NomenclatureOut(BaseModel):
     is_hazardous: bool
     sds_link: str | None
     manufacturer_code: str | None
+    manufacturer: str | None
+    description: str | None
+    pack_size: Decimal | None
+    external_id: str | None
     nomenclature_code: str
     created_at: datetime
 
