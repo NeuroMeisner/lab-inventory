@@ -9,13 +9,14 @@ os.environ["DATABASE_URL"] = urlunsplit(
     _parts._replace(netloc=f"lab:lab@{_parts.hostname}:{_parts.port or 5432}", path="/lab_test")
 )
 os.environ["JWT_SECRET"] = "test-jwt-secret"
-os.environ["DEV_MODE"] = "true"
+os.environ["DEV_MODE"] = "false"
 os.environ["DEV_MODE_ALLOWED_IPS"] = "127.0.0.1,::1"
 os.environ["DEV_MODE_ALLOWED_EMAILS"] = "@lab.test"
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["INTERNAL_API_SECRET"] = "test-internal-secret"
 os.environ["BOT_TOKEN"] = "123456:TEST-BOT-TOKEN"
 os.environ["GOOGLE_ADMIN_EMAILS"] = "admin@lab.test"
+os.environ["INITIAL_ADMIN_EMAILS"] = "admin@lab.test"
 os.environ["TELEGRAM_BOT_WEBHOOK_URL"] = ""
 
 from pathlib import Path
@@ -57,8 +58,12 @@ async def dbs(_engine):
 
 @pytest_asyncio.fixture
 async def client(_engine):
-    """HTTP-клиент; приложение переводим на тестовый engine."""
+    """HTTP-клиент; авторизация подменяется тестовой зависимостью (без Keycloak)."""
     import app.database as db_module
+    from fastapi import Depends, HTTPException, Request
+    from app.api.deps import get_current_user
+    from app.core.auth import resolve_user
+    from app.database import get_db
 
     factory = async_sessionmaker(_engine, class_=AsyncSession, expire_on_commit=False)
     old_engine, old_factory = db_module.engine, db_module.SessionLocal
@@ -68,6 +73,16 @@ async def client(_engine):
         from app.main import create_app
 
         fastapi_app = create_app()
+
+        async def _test_user(request: Request, db: AsyncSession = Depends(get_db)):
+            email = request.headers.get("X-Test-Email")
+            if not email:
+                raise HTTPException(status_code=401, detail="Missing token")
+            at = request.headers.get("X-Test-Auth-Time")
+            return await resolve_user(db, email, int(at) if at else None)
+
+        fastapi_app.dependency_overrides[get_current_user] = _test_user
+
         async with AsyncClient(transport=ASGITransport(app=fastapi_app), base_url="http://testserver") as c:
             yield c
     finally:

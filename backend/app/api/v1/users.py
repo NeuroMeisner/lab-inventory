@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime, timezone
 
 from app.api.deps import get_current_user, require_admin
 from app.config import settings
@@ -54,6 +55,7 @@ async def get_me(user: User = Depends(get_current_user)):
 async def logout_everywhere(db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
     await _revoke_sessions(db, user)
     _audit(db, user.id, "token_version", None, "revoked all sessions", user.id, "User logged out everywhere")
+    user.sessions_invalid_before = datetime.now(timezone.utc)
     await db.commit()
     return {"ok": True, "detail": "All sessions revoked"}
 

@@ -6,67 +6,47 @@ from sqlalchemy import select
 
 
 async def test_deactivate_user_blocks_login(client, dbs):
-    """Деактивированный пользователь не может войти."""
-    # Создаём активного пользователя
     user = User(google_email="deact@lab.test", full_name="Deact", role="user", is_active=True, token_version=0)
     dbs.add(user)
     await dbs.commit()
-    
-    # Входим
+
     headers = await login(client, "deact@lab.test")
     r = await client.get("/api/v1/users/me", headers=headers)
     assert r.status_code == 200
-    
-    # Деактивируем (через API или напрямую)
+
     user.is_active = False
     user.deactivation_reason = "Test deactivation"
     user.deactivated_at = datetime.now(timezone.utc)
-    user.token_version += 1
     await dbs.commit()
-    
-    # Старый токен должен дать 401
+
     r = await client.get("/api/v1/users/me", headers=headers)
-    assert r.status_code == 401
-    assert "inactive" in r.json()["detail"].lower() or "token revoked" in r.json()["detail"].lower()
-    
-    # Попытка войти заново — 403
-    r = await client.post("/api/v1/auth/google", json={"credential": "dev:deact@lab.test"})
     assert r.status_code == 403
     assert "deactivated" in r.json()["detail"].lower()
 
 
-async def test_role_change_invalidates_old_token(client, dbs):
-    """Смена роли инвалидирует старые токены через token_version."""
-    # Создаём пользователя
+async def test_role_change_takes_effect_immediately(client, dbs):
     user = User(google_email="rolechange@lab.test", full_name="Role", role="user", is_active=True, token_version=0)
     dbs.add(user)
     await dbs.commit()
-    
-    # Входим
+
     headers = await login(client, "rolechange@lab.test")
     r = await client.get("/api/v1/users/me", headers=headers)
     assert r.json()["role"] == "user"
-    
-    # Меняем роль (напрямую в БД, имитируя API)
+
     user.role = "admin"
-    user.token_version += 1
     await dbs.commit()
-    
-    # Старый токен должен дать 401 (token_version не совпадает)
+
     r = await client.get("/api/v1/users/me", headers=headers)
-    assert r.status_code == 401
-    assert "token revoked" in r.json()["detail"].lower()
+    assert r.status_code == 200
+    assert r.json()["role"] == "admin"
 
 
 async def test_logout_everywhere(client, dbs):
-    """POST /users/me/logout-all инкрементирует token_version."""
     headers = await login(client, "logout@lab.test")
-    
-    # Выходим везде
+
     r = await client.post("/api/v1/users/me/logout-all", headers=headers)
     assert r.status_code == 200
-    
-    # Старый токен больше не работает
+
     r = await client.get("/api/v1/users/me", headers=headers)
     assert r.status_code == 401
 
