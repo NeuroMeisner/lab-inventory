@@ -1,5 +1,4 @@
 import axios from 'axios'
-import { useAuthStore } from '../store/auth'
 import { getToken, refreshToken } from '../utils/keycloak'
 
 export const API_URL = import.meta.env.VITE_API_URL ?? '/api/v1'
@@ -13,6 +12,8 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// Единственный обработчик 401: обновляем токен и повторяем запрос.
+// keycloak.logout() здесь НЕ вызываем — именно он создавал петлю редиректов.
 api.interceptors.response.use(
   (r) => r,
   async (error) => {
@@ -28,22 +29,6 @@ api.interceptors.response.use(
     return Promise.reject(error)
   },
 )
-
-api.interceptors.response.use(undefined, async (error) => {
-  const original = error.config
-  if (error.response?.status === 401 && original && !original._retry) {
-    original._retry = true
-    refreshPromise = refreshPromise ?? tryRefresh()
-    const token = await refreshPromise
-    refreshPromise = null
-    if (token) {
-      original.headers.Authorization = `Bearer ${token}`
-      return api(original)
-    }
-    useAuthStore.getState().logout()
-  }
-  return Promise.reject(error)
-})
 
 export function errorDetail(err: unknown): string {
   const detail = (err as any)?.response?.data?.detail

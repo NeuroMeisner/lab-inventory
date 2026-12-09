@@ -1,13 +1,21 @@
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import { keycloak } from '../utils/keycloak';
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { keycloak, login as kcLogin, logout as kcLogout } from '../utils/keycloak'
+import { api } from '../api/client'
+
+interface AuthUser {
+  id?: number
+  email: string
+  full_name?: string
+  role: string
+}
 
 interface AuthState {
-  isAuthenticated: boolean;
-  user: { email: string; name: string; role: string } | null;
-  init: () => Promise<void>;
-  login: () => void;
-  logout: () => void;
+  isAuthenticated: boolean
+  user: AuthUser | null
+  init: () => Promise<void>
+  login: () => void
+  logout: () => void
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -16,27 +24,24 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       user: null,
       init: async () => {
-        if (keycloak.authenticated && keycloak.tokenParsed) {
-          set({
-            isAuthenticated: true,
-            user: {
-              email: keycloak.tokenParsed.email || '',
-              name: keycloak.tokenParsed.name || keycloak.tokenParsed.preferred_username || '',
-              role: keycloak.tokenParsed.role || 'user',
-            },
-          });
+        if (!keycloak.authenticated) {
+          set({ isAuthenticated: false, user: null })
+          return
+        }
+        try {
+          const { data } = await api.get('/auth/me')
+          set({ isAuthenticated: true, user: data })
+        } catch (error) {
+          console.error('Failed to load /auth/me', error)
+          set({ isAuthenticated: false, user: null })
         }
       },
-      login: () => {
-        keycloak.login();
-      },
+      login: () => kcLogin(),
       logout: () => {
-        keycloak.logout({ redirectUri: window.location.origin });
-        set({ isAuthenticated: false, user: null });
+        set({ isAuthenticated: false, user: null })
+        kcLogout()
       },
     }),
-    {
-      name: 'lab-auth',
-    }
-  )
-);
+    { name: 'lab-auth' },
+  ),
+)

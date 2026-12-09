@@ -3,7 +3,9 @@ import { useAuthStore } from '../store/auth'
 import Layout from './Layout'
 
 export default function ProtectedRoute() {
-  const token = useAuthStore((s) => s.accessToken)
-  if (!token) return <Navigate to="/login" replace />
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+
+  if (!isAuthenticated || !user) return <Navigate to="/login" replace />
   return <Layout />
 }

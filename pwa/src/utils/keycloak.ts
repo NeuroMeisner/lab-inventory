@@ -1,46 +1,45 @@
-import Keycloak from 'keycloak-js';
+import Keycloak from 'keycloak-js'
 
 const keycloakConfig = {
   url: '/auth',
   realm: 'lab',
   clientId: 'lab-pwa',
-};
+}
 
-export const keycloak = new Keycloak(keycloakConfig);
+export const keycloak = new Keycloak(keycloakConfig)
 
 export async function initKeycloak(): Promise<boolean> {
   try {
-    const authenticated = await keycloak.init({
+    return await keycloak.init({
       onLoad: 'check-sso',
-      silentCheckSsoRedirectUri: window.location.origin + '/silent-check-sso.html',
       pkceMethod: 'S256',
-    });
-    return authenticated;
+      checkLoginIframe: false,
+      enableLogging: true,
+    })
   } catch (error) {
-    console.error('Keycloak init failed', error);
-    return false;
+    console.error('Keycloak init failed', error)
+    return false
   }
 }
 
 export function login() {
-  keycloak.login();
+  keycloak.login({ redirectUri: window.location.origin + '/' })
 }
 
 export function logout() {
-  keycloak.logout({ redirectUri: window.location.origin });
+  keycloak.logout({ redirectUri: window.location.origin + '/login' })
 }
 
 export function getToken(): string | undefined {
-  return keycloak.token;
+  return keycloak.token
 }
 
 export async function refreshToken(): Promise<string | undefined> {
   try {
-    await keycloak.updateToken(30);
-    return keycloak.token;
+    await keycloak.updateToken(30)
+    return keycloak.token
   } catch (error) {
-    console.error('Token refresh failed', error);
-    logout();
-    return undefined;
+    console.error('Token refresh failed', error)
+    return undefined
   }
 }
