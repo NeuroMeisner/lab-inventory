@@ -113,6 +113,16 @@ export default function Layout() {
         </Alert>
       )}
 
+      {import.meta.env.VITE_DEMO_MODE === 'true' && (
+        <Alert
+          severity="info"
+          square
+          sx={{ borderRadius: 0, fontWeight: 800, bgcolor: 'secondary.main', color: 'secondary.contrastText' }}
+        >
+          DEMO DATA — учебный контур. Данные ненастоящие, журнал можно сбрасывать.
+        </Alert>
+      )}
+
       {!online && (
         <Alert severity="warning" square sx={{ borderRadius: 0 }}>
           Offline — changes will sync automatically when connection returns.

@@ -164,7 +164,100 @@ services:
     expose:
       - "8080"
 
+  # ---------- ДЕМО-КОНТУР (profile: demo) ----------
+  db-demo:
+    image: postgres:15-alpine
+    profiles: ["demo"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab_demo
+    volumes:
+      - db_demo_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab_demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate-demo:
+    build: ./backend
+    profiles: ["demo"]
+    restart: "no"
+    depends_on:
+      db-demo:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://lab:lab@db-demo:5432/lab_demo
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-lab-app-pilot}
+    command: sh -c "alembic upgrade head && python seed_demo.py"
+
+  backend-demo:
+    build: ./backend
+    profiles: ["demo"]
+    restart: unless-stopped
+    depends_on:
+      db-demo:
+        condition: service_healthy
+      migrate-demo:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql+asyncpg://lab_app:${APP_DB_PASSWORD:-lab-app-pilot}@db-demo:5432/lab_demo
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN_DEMO}
+      KEYCLOAK_PUBLIC_URL: ${PUBLIC_ORIGIN}/auth
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-lab}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-lab-pwa}
+      CORS_ORIGINS: ${PUBLIC_ORIGIN_DEMO}
+      INITIAL_ADMIN_EMAILS: ${INITIAL_ADMIN_EMAILS}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-lab-app-pilot}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      DEV_MODE: "false"
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-change-me-internal-secret}
+      TELEGRAM_BOT_WEBHOOK_URL: ""
+      BOT_TOKEN: ""
+    expose:
+      - "8000"
+    command: uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
+
+  code-generator-demo:
+    build: ./code-generator
+    profiles: ["demo"]
+    restart: unless-stopped
+    environment:
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-change-me-internal-secret}
+      CORS_ORIGINS: ${PUBLIC_ORIGIN_DEMO}
+      PRINTER_DRY_RUN: "true"
+      LABEL_SIZE: ${LABEL_SIZE:-62x100}
+    expose:
+      - "8001"
+
+  pwa-demo:
+    build:
+      context: ./pwa
+      args:
+        VITE_API_URL: /api/v1
+        VITE_CODE_GENERATOR_URL: /codegen
+        VITE_DEMO_MODE: "true"
+        VITE_KEYCLOAK_URL: ${PUBLIC_ORIGIN}/auth
+        LAN_IP: ${SERVER_LAN_IP:-127.0.0.1}
+    profiles: ["demo"]
+    restart: unless-stopped
+    depends_on:
+      - backend-demo
+      - code-generator-demo
+    ports:
+      - "8443:443"
+    volumes:
+      - ${CERTS_DIR:-./infra/certs}:/etc/nginx/certs:ro
+      - ./pwa/nginx.demo.conf:/etc/nginx/conf.d/default.conf:ro
+
 volumes:
   db_data:
   backups:
   keycloak-db-data:
+  db_demo_data:

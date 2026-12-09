@@ -1,7 +1,7 @@
 import Keycloak from 'keycloak-js'
 
 const keycloakConfig = {
-  url: '/auth',
+  url: import.meta.env.VITE_KEYCLOAK_URL || '/auth',
   realm: 'lab',
   clientId: 'lab-pwa',
 }
