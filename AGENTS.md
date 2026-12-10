@@ -1,10 +1,3 @@
-Начинаю. Сначала дочитаю фронтенд-файлы, которые нужны для точных якорей (в приложении `router.py`, `search.py`, `ScanPage.tsx` пришли пустыми), затем выдам `agents.md` и реализацию.
-
-
-Инструмент чтения файлов в этой сессии недоступен, поэтому точные якоря для фронтенда дам после того, как вы пришлёте пару файлов (список в конце). Сначала — два готовых результата: **полный `agents.md`** и **бэкенд-фильтр `location_prefix`** (для него у меня есть полное содержимое `packages.py`).
-
----
-
 ## 1. `agents.md` (создайте в корне репозитория)
 
 ```markdown
@@ -25,7 +18,7 @@
 
 ## 3. Структура репозитория
 
-```
+
 backend/
   app/
     api/v1/          # эндпоинты: auth, users, nomenclature, packages, grants,
@@ -54,11 +47,11 @@ code-generator/      # генерация/печать этикеток DataMatr
 db/init.sql          # создаёт роли при первом старте
 infra/certs/         # TLS-сертификаты (или ./certs-live для домена)
 docker-compose.yml   # сервисы + профиль `demo`
-```
+
 
 ## 4. Команды
 
-```bash
+bash
 # Поднять всё (боевой контур)
 docker compose up -d --build
 
@@ -76,7 +69,7 @@ docker compose --profile demo run --rm migrate-demo sh -c "alembic upgrade head 
 
 # Логи
 docker compose logs backend --tail=30 --no-color
-```
+
 
 ## 5. Ключевые архитектурные решения
 
