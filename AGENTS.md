@@ -141,31 +141,4 @@ docker compose logs backend --tail=30 --no-color
 - Тесты рядом в `backend/tests/`, используют `helpers.login/create_nomenclature/create_package`.
 ```
 
----
-
-## 2. Бэкенд: фильтр `location_prefix` в `packages.py`
-
-В `list_packages` уже есть точный фильтр `location`. Добавляю префиксный (с учётом границы сегмента, чтобы `L002-C01` не матчил `L002-C011`).
-
-**Правка 1 — параметр.** В сигнатуре `list_packages`, **сразу после** строки `location: str | None = None,` добавьте:
-
-```python
-    location_prefix: str | None = None,
-```
-
-**Правка 2 — условие.** **Сразу после** блока `if location: stmt = stmt.where(Package.location == location)` добавьте:
-
-```python
-    if location_prefix:
-        stmt = stmt.where(
-            or_(
-                Package.location == location_prefix,
-                Package.location.startswith(location_prefix + "-"),
-            )
-        )
-```
-
-**Правка 3 — импорт.** Убедитесь, что в импортах из `sqlalchemy` есть `or_` (рядом с `select`, `func`). Если нет — добавьте.
-
-Это даст `GET /packages?location_prefix=L002-RF01` (все полки холодильника) и `...=L002-C01-03` (полка со всеми секциями A/B/C).
 
