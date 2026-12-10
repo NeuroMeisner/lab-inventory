@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
-  Alert, Autocomplete, Button, Card, CardContent, Checkbox, Divider, FormControlLabel,
-  Grid, MenuItem, Skeleton, Stack, TextField, Typography,
+  Alert, Autocomplete, Box, Button, Card, CardContent, Checkbox, Divider, FormControlLabel,
+  Grid, MenuItem, Stack, TextField, Typography,
 } from '@mui/material'
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
@@ -11,6 +11,9 @@ import type { Grant, Nomenclature, PackageInfo } from '../api/types'
 import { useDebounce } from '../hooks/useDebounce'
 import Scanner from '../components/Scanner'
 import { parseDatamatrix } from '../utils/gs1'
+
+//Measure units list
+const UNIT_OPTIONS = ['pcs', 'mL', 'L', 'g', 'kg', 'mg', 'pair', 'box']
 
 export default function Register() {
   const navigate = useNavigate()
@@ -22,8 +25,11 @@ export default function Register() {
   const [nomForm, setNomForm] = useState({
     name: '', synonyms: '', cas_number: '', unit: '', category: '', tracking_mode: 'free',
     storage_temp: '', min_stock: '0', is_hazardous: false,
+    manufacturer: '', pack_size: '', description: '',
   })
   const [grants, setGrants] = useState<Grant[]>([])
+  const [categories, setCategories] = useState<string[]>([])
+  const [manufacturers, setManufacturers] = useState<string[]>([])
   const [pkgForm, setPkgForm] = useState({
     batch_number: '', expiry_date: '', nominal_amount: '', current_amount: '', grant_id: '', location: '',
   })
@@ -36,6 +42,8 @@ export default function Register() {
   const [confirming, setConfirming] = useState(false)
 
   useEffect(() => { api.get('/grants').then((r) => setGrants(r.data)).catch(() => {}) }, [])
+  useEffect(() => { api.get('/nomenclature/categories').then((r) => setCategories(r.data)).catch(() => {}) }, [])
+  useEffect(() => { api.get('/nomenclature/manufacturers').then((r) => setManufacturers(r.data)).catch(() => {}) }, [])  
 
   useEffect(() => {
     if (debounced.length < 2) { setOptions([]); return }
@@ -55,8 +63,14 @@ export default function Register() {
         cas_number: nomForm.cas_number || null,
         storage_temp: nomForm.storage_temp || null,
         min_stock: nomForm.min_stock || '0',
+        manufacturer: nomForm.manufacturer || null,
+        description: nomForm.description || null,
+        pack_size: nomForm.pack_size || null,
       })
       setNom(data)
+      if (data.pack_size) {
+        setPkgForm((f) => ({ ...f, nominal_amount: String(Number(data.pack_size)), current_amount: '' }))
+      }
       setCreatingNew(false)
       showMsg(`Nomenclature created. Internal code: ${data.nomenclature_code}`)
     } catch (err) { showMsg(errorDetail(err), 'error') }
@@ -75,13 +89,9 @@ export default function Register() {
   const previewLabel = async () => {
     if (!created) return
     try {
-      const internalSecret = import.meta.env.VITE_INTERNAL_API_SECRET || ''
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-      if (internalSecret) headers['X-Internal-Secret'] = internalSecret
-
       const resp = await fetch(`${CODEGEN_URL}/render/package-label`, {
         method: 'POST',
-        headers,
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ data: labelData(), dpi: 200 }),
       })
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
@@ -137,7 +147,12 @@ export default function Register() {
             options={options}
             getOptionLabel={(o) => `${o.name} (${o.nomenclature_code})`}
             onInputChange={(_, v) => setNomQuery(v)}
-            onChange={(_, v) => setNom(v)}
+            onChange={(_, v) => {
+              setNom(v)
+              if (v?.pack_size) {
+                setPkgForm((f) => ({ ...f, nominal_amount: String(Number(v.pack_size)), current_amount: '' }))
+              }
+            }}
             renderInput={(p) => <TextField {...p} label="Find an existing item" />}
           />
           <Button size="large" fullWidth onClick={() => setCreatingNew(true)}>
@@ -153,8 +168,25 @@ export default function Register() {
             <Grid item xs={12}><TextField fullWidth label="Name *" value={nomForm.name} onChange={(e) => setNomForm({ ...nomForm, name: e.target.value })} /></Grid>
             <Grid item xs={12} sm={6}><TextField fullWidth label="Synonyms (comma-separated)" value={nomForm.synonyms} onChange={(e) => setNomForm({ ...nomForm, synonyms: e.target.value })} /></Grid>
             <Grid item xs={12} sm={6}><TextField fullWidth label="CAS number" value={nomForm.cas_number} onChange={(e) => setNomForm({ ...nomForm, cas_number: e.target.value })} /></Grid>
-            <Grid item xs={6} sm={3}><TextField fullWidth label="Unit *" value={nomForm.unit} onChange={(e) => setNomForm({ ...nomForm, unit: e.target.value })} /></Grid>
-            <Grid item xs={6} sm={3}><TextField fullWidth label="Category *" value={nomForm.category} onChange={(e) => setNomForm({ ...nomForm, category: e.target.value })} /></Grid>
+            <Grid item xs={6} sm={3}>
+              <Autocomplete
+                fullWidth
+                options={UNIT_OPTIONS}
+                value={nomForm.unit || null}
+                onChange={(_, v) => setNomForm({ ...nomForm, unit: v ?? '' })}
+                renderInput={(p) => <TextField {...p} label="Unit *" />}
+              />
+            </Grid>
+            <Grid item xs={6} sm={3}>
+              <Autocomplete
+                freeSolo
+                fullWidth
+                options={categories}
+                inputValue={nomForm.category}
+                onInputChange={(_, v) => setNomForm({ ...nomForm, category: v })}
+                renderInput={(p) => <TextField {...p} label="Category *" placeholder="e.g. Flasks" />}
+              />
+            </Grid>
             <Grid item xs={6} sm={3}>
               <TextField fullWidth select label="Tracking mode" value={nomForm.tracking_mode} onChange={(e) => setNomForm({ ...nomForm, tracking_mode: e.target.value })}>
                 <MenuItem value="free">free</MenuItem>
@@ -165,6 +197,18 @@ export default function Register() {
             <Grid item xs={6} sm={3}><TextField fullWidth label="Storage temp" value={nomForm.storage_temp} onChange={(e) => setNomForm({ ...nomForm, storage_temp: e.target.value })} /></Grid>
             <Grid item xs={6} sm={3}><TextField fullWidth type="text" inputMode="numeric" label="Min stock" value={nomForm.min_stock} onChange={(e) => setNomForm({ ...nomForm, min_stock: e.target.value.replace(/[^0-9]/g, '') })} /></Grid>
             <Grid item xs={6} sm={3}><FormControlLabel control={<Checkbox checked={nomForm.is_hazardous} onChange={(e) => setNomForm({ ...nomForm, is_hazardous: e.target.checked })} />} label="Hazardous" /></Grid>
+            <Grid item xs={12} sm={6}>
+              <Autocomplete
+                freeSolo
+                fullWidth
+                options={manufacturers}
+                inputValue={nomForm.manufacturer}
+                onInputChange={(_, v) => setNomForm({ ...nomForm, manufacturer: v })}
+                renderInput={(p) => <TextField {...p} label="Manufacturer" placeholder="e.g. Sigma-Aldrich" />}
+              />
+            </Grid>
+            <Grid item xs={6} sm={3}><TextField fullWidth type="text" inputMode="decimal" label="Pack size" helperText="Units per package" value={nomForm.pack_size} onChange={(e) => setNomForm({ ...nomForm, pack_size: e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.') })} /></Grid>
+            <Grid item xs={12}><TextField fullWidth multiline minRows={2} label="Description" value={nomForm.description} onChange={(e) => setNomForm({ ...nomForm, description: e.target.value })} /></Grid>          
           </Grid>
           <Stack spacing={1}>
             <Button variant="contained" size="large" fullWidth disabled={!nomForm.name || !nomForm.unit || !nomForm.category} onClick={createNomenclature}>
@@ -180,15 +224,27 @@ export default function Register() {
           <Stack direction="row" justifyContent="space-between" alignItems="center">
             <Box>
               <Typography fontWeight={700}>{nom.name}</Typography>
-              <Typography variant="body2" color="text.secondary">{nom.nomenclature_code}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {nom.nomenclature_code}{nom.manufacturer ? ` · ${nom.manufacturer}` : ''}
+              </Typography>
+              {nom.pack_size ? (
+                <Typography variant="body2" color="text.secondary">
+                  Pack size: {Number(nom.pack_size)} {nom.unit}
+                </Typography>
+              ) : null}
+              {nom.description ? (
+                <Typography variant="caption" color="text.secondary" display="block">
+                  {nom.description}
+                </Typography>
+              ) : null}
             </Box>
-            <Button size="large" onClick={() => setNom(null)}>Change</Button>
+            <Button size="large" onClick={() => { setNom(null); setPkgForm((f) => ({ ...f, nominal_amount: '', current_amount: '' })) }}>Change</Button>
           </Stack>
           <Divider />
           <Grid container spacing={2}>
             <Grid item xs={6} sm={3}><TextField fullWidth label="Batch number" value={pkgForm.batch_number} onChange={(e) => setPkgForm({ ...pkgForm, batch_number: e.target.value })} /></Grid>
             <Grid item xs={6} sm={3}><TextField fullWidth type="date" label="Expiry" InputLabelProps={{ shrink: true }} value={pkgForm.expiry_date} onChange={(e) => setPkgForm({ ...pkgForm, expiry_date: e.target.value })} /></Grid>
-            <Grid item xs={6} sm={3}><TextField fullWidth type="text" inputMode="decimal" label={`Nominal, ${nom.unit}`} value={pkgForm.nominal_amount} onChange={(e) => setPkgForm({ ...pkgForm, nominal_amount: e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.') })} /></Grid>
+            <Grid item xs={6} sm={3}><TextField fullWidth type="text" inputMode="decimal" label={`Nominal, ${nom.unit}`} value={pkgForm.nominal_amount} helperText={nom.pack_size ? `Pack size: ${Number(nom.pack_size)} ${nom.unit}` : undefined} onChange={(e) => setPkgForm({ ...pkgForm, nominal_amount: e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.') })} /></Grid>
             <Grid item xs={6} sm={3}><TextField fullWidth type="text" inputMode="decimal" label="Current (if different)" value={pkgForm.current_amount} onChange={(e) => setPkgForm({ ...pkgForm, current_amount: e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.') })} /></Grid>
             <Grid item xs={12} sm={6}>
               <TextField fullWidth select label="Grant" value={pkgForm.grant_id} onChange={(e) => setPkgForm({ ...pkgForm, grant_id: e.target.value })}>

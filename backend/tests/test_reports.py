@@ -1,4 +1,4 @@
-from helpers import create_grant, create_nomenclature, create_package, login
+from helpers import create_grant, create_nomenclature, create_package, login, open_package
 
 
 async def test_grant_consumption_report(client):
@@ -7,7 +7,7 @@ async def test_grant_consumption_report(client):
     nom = await create_nomenclature(client, admin, tracking_mode="by_measure", unit="mL")
     pkg = await create_package(client, admin, nom["id"], nominal_amount="100", current_amount="100",
                                location="S-R01-02", grant_id=grant["id"])
-
+    await open_package(client, admin, pkg["id"])
     await client.post(f"/api/v1/packages/{pkg['id']}/write-off", json={"amount": "10"}, headers=admin)
     await client.post(f"/api/v1/packages/{pkg['id']}/write-off", json={"amount": "5"}, headers=admin)
 

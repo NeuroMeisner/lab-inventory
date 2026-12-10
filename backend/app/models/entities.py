@@ -1,8 +1,9 @@
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, func
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+import uuid
 
 from app.database import Base
 
@@ -28,7 +29,12 @@ class User(Base):
     default_grant_id: Mapped[int | None] = mapped_column(ForeignKey("grants.id"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=func.true())
     accounts_linked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=func.false())
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    deactivation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deactivated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pii_removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    sessions_invalid_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Nomenclature(Base):
@@ -46,6 +52,10 @@ class Nomenclature(Base):
     is_hazardous: Mapped[bool] = mapped_column(Boolean, default=False)
     sds_link: Mapped[str | None] = mapped_column(Text)
     manufacturer_code: Mapped[str | None] = mapped_column(String(100))
+    manufacturer: Mapped[str | None] = mapped_column(String(100))
+    description: Mapped[str | None] = mapped_column(Text)
+    pack_size: Mapped[float | None] = mapped_column(Numeric(10, 3))
+    external_id: Mapped[str | None] = mapped_column(String(50), unique=True)
     nomenclature_code: Mapped[str] = mapped_column(String(14), unique=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -90,6 +100,10 @@ class Transaction(Base):
     amount: Mapped[float | None] = mapped_column(Numeric(10, 3))
     from_location: Mapped[str | None] = mapped_column(String(50))
     to_location: Mapped[str | None] = mapped_column(String(50))
+    idempotency_key: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True, unique=True
+    )
+    response_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     comment: Mapped[str | None] = mapped_column(Text)
 
@@ -100,7 +114,7 @@ class PurchaseOrder(Base):
     __tablename__ = "purchase_orders"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    nomenclature_id: Mapped[int | None] = mapped_column(ForeignKey("nomenclature.id"))
+    nomenclature_id: Mapped[int | None] = mapped_column(ForeignKey("nomenclature.id"), nullable=True)
     name_temp: Mapped[str | None] = mapped_column(String(255))
     expected_quantity: Mapped[float | None] = mapped_column(Numeric(10, 3))
     expected_date: Mapped[date | None] = mapped_column(Date)
@@ -126,6 +140,7 @@ class AuditLog(Base):
     old_value: Mapped[str | None] = mapped_column(Text)
     new_value: Mapped[str | None] = mapped_column(Text)
     changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -136,3 +151,12 @@ class AccountLinkCode(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+class LinkAttempt(Base):
+    __tablename__ = "link_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    ip: Mapped[str | None] = mapped_column(String(45))
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    success: Mapped[bool] = mapped_column(Boolean, default=False, server_default=func.false())

@@ -12,8 +12,10 @@ async def _make_package(dbs, **pkg_kwargs):
                        nomenclature_code=generate_nomenclature_code(999_001))
     dbs.add(nom)
     await dbs.flush()
-    pkg = Package(nomenclature_id=nom.id, zone="storage", placement_status="placed",
-                  datamatrix_code=f"DM-{datetime.now(timezone.utc).timestamp()}", **pkg_kwargs)
+    pkg_kwargs.setdefault("zone", "storage")
+    pkg_kwargs.setdefault("placement_status", "placed")
+    pkg_kwargs.setdefault("datamatrix_code", f"DM-{datetime.now(timezone.utc).timestamp()}")
+    pkg = Package(nomenclature_id=nom.id, **pkg_kwargs)
     dbs.add(pkg)
     await dbs.flush()
     return pkg

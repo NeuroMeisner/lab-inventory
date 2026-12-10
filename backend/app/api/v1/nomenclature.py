@@ -38,6 +38,25 @@ async def list_nomenclature(
     rows = (await db.execute(stmt.order_by(Nomenclature.name).limit(limit).offset(offset))).scalars().all()
     return NomenclaturePage(items=[NomenclatureOut.model_validate(r) for r in rows], total=total or 0, limit=limit, offset=offset)
 
+@router.get("/categories", response_model=list[str])
+async def list_categories(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    rows = await db.execute(
+        select(Nomenclature.category).distinct().order_by(Nomenclature.category)
+    )
+    return list(rows.scalars().all())
+
+@router.get("/manufacturers", response_model=list[str])
+async def list_manufacturers(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    rows = await db.execute(
+        select(Nomenclature.manufacturer).where(Nomenclature.manufacturer.isnot(None)).distinct().order_by(Nomenclature.manufacturer)
+    )
+    return list(rows.scalars().all())
 
 @router.get("/{item_id}", response_model=NomenclatureOut)
 async def get_nomenclature(item_id: int, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):

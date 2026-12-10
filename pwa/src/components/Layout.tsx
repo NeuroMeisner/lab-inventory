@@ -15,6 +15,9 @@ import LinkIcon from '@mui/icons-material/Link'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/auth'
 import { useOutboxStore } from '../store/outbox'
+import { useServerMeta } from '../hooks/useServerMeta'
+import OutboxManager from './OutboxManager'
+import { api } from '../api/client'
 
 const NAV_ITEMS = [
   { label: 'Home', icon: <HomeIcon />, value: '/' },
@@ -30,7 +33,9 @@ export default function Layout() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const outboxCount = useOutboxStore((s) => s.items.length)
-  const lastError = useOutboxStore((s) => s.lastError)
+  const failedCount = useOutboxStore((s) => s.failed.length)
+  const [outboxOpen, setOutboxOpen] = useState(false)
+  const meta = useServerMeta()
   const [online, setOnline] = useState(navigator.onLine)
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null)
 
@@ -45,7 +50,6 @@ export default function Layout() {
     }
   }, [])
 
-  // Активная вкладка: точное совпадение или вложенный путь
   const activeValue =
     NAV_ITEMS.find((n) => n.value === location.pathname)?.value ??
     NAV_ITEMS.find((n) => n.value !== '/' && location.pathname.startsWith(n.value))?.value ??
@@ -62,8 +66,15 @@ export default function Layout() {
             Lab Inventory
           </Typography>
           {!online && <Chip size="small" color="warning" icon={<CloudOffIcon />} label="Offline" />}
-          {outboxCount > 0 && (
-            <Chip size="small" color="secondary" icon={<UploadFileIcon />} label={outboxCount} />
+          {outboxCount + failedCount > 0 && (
+            <Chip
+              size="small"
+              color={failedCount > 0 ? 'error' : 'secondary'}
+              icon={<UploadFileIcon />}
+              label={outboxCount + failedCount}
+              onClick={() => setOutboxOpen(true)}
+              sx={{ cursor: 'pointer' }}
+            />
           )}
           <IconButton onClick={(e) => setMenuAnchor(e.currentTarget)} size="small" aria-label="Account menu">
             <Avatar sx={{ width: 32, height: 32, bgcolor: 'secondary.main', fontSize: 14 }}>{initials}</Avatar>
@@ -81,6 +92,14 @@ export default function Layout() {
             <MenuItem onClick={() => { setMenuAnchor(null); navigate('/link-telegram') }}>
               <ListItemIcon><LinkIcon fontSize="small" /></ListItemIcon> Link Telegram
             </MenuItem>
+            <MenuItem onClick={async () => {
+              setMenuAnchor(null)
+              try { await api.post('/users/me/logout-all') } catch { /* сессия уже невалидна */ }
+              logout()
+              navigate('/login')
+            }}>
+              <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon> Log out everywhere
+            </MenuItem>
             <MenuItem onClick={() => { setMenuAnchor(null); logout(); navigate('/login') }}>
               <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon> Logout
             </MenuItem>
@@ -88,14 +107,25 @@ export default function Layout() {
         </Toolbar>
       </AppBar>
 
+      {meta?.dev_mode && (
+        <Alert severity="error" square sx={{ borderRadius: 0, fontWeight: 700 }}>
+          DEVELOPMENT MODE — Google sign-in is not connected. Not for real work.
+        </Alert>
+      )}
+
+      {import.meta.env.VITE_DEMO_MODE === 'true' && (
+        <Alert
+          severity="info"
+          square
+          sx={{ borderRadius: 0, fontWeight: 800, bgcolor: 'secondary.main', color: 'secondary.contrastText' }}
+        >
+          DEMO DATA — training environment. Data is not real and can be reset.
+        </Alert>
+      )}
+
       {!online && (
         <Alert severity="warning" square sx={{ borderRadius: 0 }}>
           Offline — changes will sync automatically when connection returns.
-        </Alert>
-      )}
-      {lastError && (
-        <Alert severity="error" square sx={{ borderRadius: 0 }}>
-          Some actions were rejected: {lastError}
         </Alert>
       )}
 
@@ -133,6 +163,8 @@ export default function Layout() {
           )}
         </BottomNavigation>
       </Paper>
+
+      <OutboxManager open={outboxOpen} onClose={() => setOutboxOpen(false)} />
     </Box>
   )
 }

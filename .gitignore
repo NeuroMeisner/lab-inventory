@@ -23,6 +23,8 @@ dist/
 *.key
 *.crt
 pwa/certs/
+infra/certs/*.key
+infra/certs/*.srl
 
 # ===== Логи и временные файлы =====
 *.log

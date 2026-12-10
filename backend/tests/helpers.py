@@ -12,9 +12,12 @@ INTERNAL_SECRET = os.environ.get("INTERNAL_API_SECRET", "test-internal-secret")
 
 
 async def login(client: AsyncClient, email: str) -> dict:
-    r = await client.post("/api/v1/auth/google", json={"credential": f"dev:{email}"})
+    """Тестовый вход: Keycloak не поднимаем, пользователя создаёт test-зависимость."""
+    auth_time = str(int(time.time()))
+    headers = {"X-Test-Email": email, "X-Test-Auth-Time": auth_time}
+    r = await client.get("/api/v1/users/me", headers=headers)
     assert r.status_code == 200, r.text
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return headers
 
 
 def build_init_data(telegram_id: int, bot_token: str = BOT_TOKEN) -> str:
@@ -48,3 +51,12 @@ async def create_package(client: AsyncClient, headers: dict, nomenclature_id: in
     r = await client.post("/api/v1/packages", json=payload, headers=headers)
     assert r.status_code == 201, r.text
     return r.json()
+
+async def open_package(client: AsyncClient, headers: dict, package_id: int, location: str = "L002-T01-00") -> None:
+    """Вскрыть упаковку в активной зоне — обязательный шаг перед списанием по новым правилам."""
+    r = await client.put(
+        f"/api/v1/packages/{package_id}/open",
+        json={"location": location, "zone": "in_use"},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text

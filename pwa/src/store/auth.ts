@@ -1,40 +1,46 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { keycloak, login as kcLogin, logout as kcLogout } from '../utils/keycloak'
 import { api } from '../api/client'
-import type { User } from '../api/types'
+
+interface AuthUser {
+  id?: number
+  email: string
+  full_name?: string
+  role: string
+}
 
 interface AuthState {
-  user: User | null
-  accessToken: string | null
-  refreshToken: string | null
-  loginGoogle: (credential: string) => Promise<void>
-  refreshMe: () => Promise<void>
-  setTokens: (access: string, refresh: string) => void
+  isAuthenticated: boolean
+  user: AuthUser | null
+  init: () => Promise<void>
+  login: () => void
   logout: () => void
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
+      isAuthenticated: false,
       user: null,
-      accessToken: null,
-      refreshToken: null,
-
-      loginGoogle: async (credential: string) => {
-        const { data } = await api.post('/auth/google', { credential })
-        set({ accessToken: data.access_token, refreshToken: data.refresh_token })
-        const me = await api.get('/users/me')
-        set({ user: me.data })
+      init: async () => {
+        if (!keycloak.authenticated) {
+          set({ isAuthenticated: false, user: null })
+          return
+        }
+        try {
+          const { data } = await api.get('/auth/me')
+          set({ isAuthenticated: true, user: data })
+        } catch (error) {
+          console.error('Failed to load /auth/me', error)
+          set({ isAuthenticated: false, user: null })
+        }
       },
-
-      refreshMe: async () => {
-        const me = await api.get('/users/me')
-        set({ user: me.data })
+      login: () => kcLogin(),
+      logout: () => {
+        set({ isAuthenticated: false, user: null })
+        kcLogout()
       },
-
-      setTokens: (access, refresh) => set({ accessToken: access, refreshToken: refresh }),
-
-      logout: () => set({ user: null, accessToken: null, refreshToken: null }),
     }),
     { name: 'lab-auth' },
   ),

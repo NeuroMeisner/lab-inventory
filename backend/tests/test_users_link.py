@@ -1,4 +1,4 @@
-from helpers import build_init_data, create_nomenclature, create_package, login
+from helpers import build_init_data, create_nomenclature, create_package, login, open_package
 
 
 async def test_account_link_flow_end_to_end(client):
@@ -30,7 +30,7 @@ async def test_frequent_items(client):
     nom = await create_nomenclature(client, admin, name="Popular reagent")
     pkg = await create_package(client, admin, nom["id"], nominal_amount="100", current_amount="100",
                                location="S-R01-02")
-
+    await open_package(client, admin, pkg["id"])
     u1 = await login(client, "u1@lab.test")
     for amount in ("1", "2", "3"):
         r = await client.post(f"/api/v1/packages/{pkg['id']}/write-off", json={"amount": amount}, headers=u1)

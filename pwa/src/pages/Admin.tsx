@@ -4,7 +4,7 @@ import {
   Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, errorDetail } from '../api/client'
 import type { Grant, Nomenclature, PackageInfo, TransactionInfo, User } from '../api/types'
 import { downloadCsv } from '../utils/csv'
@@ -12,12 +12,14 @@ import { useAuthStore } from '../store/auth'
 
 const TABS = ['Nomenclature', 'Packages', 'Transactions', 'Users', 'Grants', 'Reports']
 
+
 export default function Admin() {
   const user = useAuthStore((s) => s.user)
   const [params, setParams] = useSearchParams()
   const tabParam = Number(params.get('tab') ?? '0')
   const tab = Number.isFinite(tabParam) && tabParam >= 0 && tabParam < TABS.length ? tabParam : 0
   const setTab = (v: number) => setParams({ tab: String(v) })
+  const navigate = useNavigate()
 
   const [message, setMessage] = useState<string | null>(null)
   const [messageSeverity, setMessageSeverity] = useState<'success' | 'error' | 'warning'>('success')
@@ -33,6 +35,10 @@ export default function Admin() {
   const [txFilter, setTxFilter] = useState({ date_from: '', date_to: '', type: '' })
   const [users, setUsers] = useState<User[]>([])
   const [roleConfirm, setRoleConfirm] = useState<{ user: User; newRole: 'admin' | 'user' } | null>(null)
+  const [deactConfirm, setDeactConfirm] = useState<User | null>(null)
+  const [anonymizeConfirm, setAnonymizeConfirm] = useState<User | null>(null)
+  const [anonymizeReason, setAnonymizeReason] = useState('')
+  const [deactReason, setDeactReason] = useState('')
   const [grants, setGrants] = useState<Grant[]>([])
   const [grantForm, setGrantForm] = useState({ code: '', manager_name: '', expiry_date: '' })
   const [report, setReport] = useState<{ grantId: string; from: string; to: string; items: any[] }>({ grantId: '', from: '', to: '', items: [] })
@@ -136,6 +142,36 @@ export default function Admin() {
     } catch (err) { showMsg(errorDetail(err), 'error') }
   }
 
+  const confirmDeactivate = async () => {
+    if (!deactConfirm) return
+    try {
+      await api.put(`/users/${deactConfirm.id}/deactivate`, { reason: deactReason.trim() })
+      showMsg('Account deactivated. All sessions revoked.')
+      setDeactConfirm(null)
+      setDeactReason('')
+      loadUsers()
+    } catch (err) { showMsg(errorDetail(err), 'error') }
+  }
+
+  const reactivateUser = async (u: User) => {
+    try {
+      await api.put(`/users/${u.id}/reactivate`)
+      showMsg('Account reactivated')
+      loadUsers()
+    } catch (err) { showMsg(errorDetail(err), 'error') }
+  }
+
+  const confirmAnonymize = async () => {
+    if (!anonymizeConfirm) return
+    try {
+      await api.post(`/users/${anonymizeConfirm.id}/anonymize`, { reason: anonymizeReason.trim() })
+      showMsg('PII removed. Account anonymized, history preserved.')
+      setAnonymizeConfirm(null)
+      setAnonymizeReason('')
+      loadUsers()
+    } catch (err) { showMsg(errorDetail(err), 'error') }
+  }
+
   return (
     <Stack spacing={2}>
       <Typography variant="h5">Admin panel</Typography>
@@ -181,7 +217,7 @@ export default function Admin() {
         <Table size="small">
           <TableHead><TableRow>
             <TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Amount</TableCell>
-            <TableCell>Zone</TableCell><TableCell>Location</TableCell><TableCell>Status</TableCell>
+            <TableCell>Zone</TableCell><TableCell>Location</TableCell><TableCell>Status</TableCell><TableCell />
           </TableRow></TableHead>
           <TableBody>
             {packages.map((p) => (
@@ -189,6 +225,11 @@ export default function Admin() {
                 <TableCell>{p.display_code}</TableCell><TableCell>{p.nomenclature_name}</TableCell>
                 <TableCell>{p.current_amount ?? '—'}/{p.nominal_amount ?? '—'}</TableCell>
                 <TableCell>{p.zone}</TableCell><TableCell>{p.location ?? '—'}</TableCell><TableCell>{p.placement_status}</TableCell>
+                <TableCell>
+                  <Button size="small" color="warning" onClick={() => navigate(`/package/${p.id}?action=correction`)}>
+                    Correct
+                  </Button>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -246,7 +287,35 @@ export default function Admin() {
                 </TableCell>
                 <TableCell>{u.telegram_id ?? '—'}</TableCell>
                 <TableCell>{u.accounts_linked ? 'Yes' : '—'}</TableCell>
-                <TableCell>{u.is_active ? 'Active' : 'Disabled'}</TableCell>
+                <TableCell>
+                  <Stack spacing={0.5}>
+                    <Typography variant="body2">{u.is_active ? 'Active' : 'Disabled'}</Typography>
+                    {u.is_active ? (
+                      <Button
+                        size="small"
+                        color="error"
+                        disabled={u.id === user?.id}
+                        onClick={() => { setDeactConfirm(u); setDeactReason('') }}
+                      >
+                        Deactivate
+                      </Button>
+                    ) : (
+                      <Stack spacing={0.5}>
+                        <Button size="small" onClick={() => reactivateUser(u)}>Reactivate</Button>
+                        {u.pii_removed_at == null && (
+                          <Button
+                            size="small"
+                            color="warning"
+                            disabled={u.id === user?.id}
+                            onClick={() => { setAnonymizeConfirm(u); setAnonymizeReason('') }}
+                          >
+                            Remove PII
+                          </Button>
+                        )}
+                      </Stack>
+                    )}
+                  </Stack>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -315,6 +384,81 @@ export default function Admin() {
           )}
         </Stack>
       )}
+
+      <Dialog open={!!deactConfirm} onClose={() => setDeactConfirm(null)} fullWidth>
+        <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          Deactivate account
+          <IconButton onClick={() => setDeactConfirm(null)} size="small" aria-label="close"><CloseIcon /></IconButton>
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Alert severity="warning">
+              <b>{deactConfirm?.full_name ?? deactConfirm?.google_email}</b> will lose access immediately.
+              The account and all history are kept for accountability.
+            </Alert>
+            <TextField
+              label="Reason *"
+              multiline
+              minRows={2}
+              value={deactReason}
+              onChange={(e) => setDeactReason(e.target.value)}
+              helperText="Required (min 3 characters). Recorded in the audit log."
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button size="large" onClick={() => setDeactConfirm(null)}>Cancel</Button>
+          <Button
+            size="large"
+            color="error"
+            variant="contained"
+            disabled={deactReason.trim().length < 3}
+            onClick={confirmDeactivate}
+          >
+            Deactivate
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!anonymizeConfirm} onClose={() => setAnonymizeConfirm(null)} fullWidth>
+        <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          Remove personal data (GDPR/152-FZ)
+          <IconButton onClick={() => setAnonymizeConfirm(null)} size="small" aria-label="close"><CloseIcon /></IconButton>
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Alert severity="warning">
+              <b>{anonymizeConfirm?.full_name ?? anonymizeConfirm?.google_email}</b> will be anonymized:
+              <ul>
+                <li>Email, Telegram ID, and full name will be removed</li>
+                <li>Account will be permanently deactivated</li>
+                <li>Transaction history (write-offs, moves) will be preserved for accountability</li>
+                <li>This action cannot be undone</li>
+              </ul>
+            </Alert>
+            <TextField
+              label="Reason *"
+              multiline
+              minRows={2}
+              value={anonymizeReason}
+              onChange={(e) => setAnonymizeReason(e.target.value)}
+              helperText="Required (min 3 characters). Recorded in audit log."
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button size="large" onClick={() => setAnonymizeConfirm(null)}>Cancel</Button>
+          <Button
+            size="large"
+            color="warning"
+            variant="contained"
+            disabled={anonymizeReason.trim().length < 3}
+            onClick={confirmAnonymize}
+          >
+            Remove PII
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Подтверждение смены роли */}
       <Dialog open={!!roleConfirm} onClose={() => setRoleConfirm(null)}>
