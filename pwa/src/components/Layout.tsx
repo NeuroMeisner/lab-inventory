@@ -18,10 +18,12 @@ import { useOutboxStore } from '../store/outbox'
 import { useServerMeta } from '../hooks/useServerMeta'
 import OutboxManager from './OutboxManager'
 import { api } from '../api/client'
+import MapIcon from '@mui/icons-material/Map'
 
 const NAV_ITEMS = [
   { label: 'Home', icon: <HomeIcon />, value: '/' },
   { label: 'Search', icon: <SearchIcon />, value: '/search' },
+  { label: 'Map', icon: <MapIcon />, value: '/map' },  
   { label: 'Scan', icon: <QrCodeScannerIcon sx={{ fontSize: 30 }} />, value: '/scan', primary: true },
   { label: 'Orders', icon: <ShoppingCartIcon />, value: '/orders' },
   { label: 'My stock', icon: <CategoryIcon />, value: '/my-packages' },

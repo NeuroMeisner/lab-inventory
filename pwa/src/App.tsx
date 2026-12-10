@@ -17,6 +17,7 @@ import PurchaseOrders from './pages/PurchaseOrders'
 import MyPackages from './pages/MyPackages'
 import LinkAccounts from './pages/LinkAccounts'
 import Admin from './pages/Admin'
+import StorageMapPage from './pages/StorageMapPage'
 
 export default function App() {
   return (
@@ -28,7 +29,8 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/search" element={<Search />} />
             <Route path="/scan" element={<ScanPage />} />
-            <Route path="/location/:code" element={<LocationPage />} />            
+            <Route path="/location/:code" element={<LocationPage />} /> 
+            <Route path="/map" element={<StorageMapPage />} />                       
             <Route path="/register" element={<Register />} />
             <Route path="/relocate" element={<Relocate />} />
             <Route path="/open" element={<OpenPackage />} />
