@@ -12,7 +12,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import SessionLocal
-from app.models import Nomenclature
+from app.models import Location, Nomenclature
 from app.services.codes import generate_nomenclature_code
 
 # ext, category, name, manufacturer, pack, unit, stock, group, group_min, description
@@ -87,6 +87,7 @@ def _group_winners() -> dict[str, str]:
 
 async def seed_catalog(db: AsyncSession, dry_run: bool = False) -> dict:
     winners = _group_winners()
+    await seed_locations(db)
     existing = set((await db.execute(select(Nomenclature.external_id))).scalars().all())
     created = skipped = 0
 
@@ -119,6 +120,27 @@ async def seed_catalog(db: AsyncSession, dry_run: bool = False) -> dict:
         await db.commit()
     return {"created": created, "skipped": skipped, "total_rows": len(ROWS)}
 
+REAL_LOCATIONS = [
+    ("S041-R01", 5, False), ("S041-R02", 5, False), ("S041-R03", 5, False),
+    ("S041-A01", 5, True), ("S041-A02", 5, True), ("S041-A03", 5, True),
+    ("S041-B01", 5, True), ("S041-C03", 5, True),
+    ("L002-C01", 5, True), ("L002-T01", 1, False), ("L002-T02", 1, False),
+    ("L002-RF01", 4, False), ("L002-FZ01", 4, False),
+    ("C001-RF01", 4, False), ("C001-T01", 1, False),
+    ("W103-C01", 5, False),
+]
+
+
+async def seed_locations(db: AsyncSession) -> int:
+    """Идемпотентно добавляет реальные адреса лаборатории."""
+    created = 0
+    for code, shelves, sections in REAL_LOCATIONS:
+        exists = await db.scalar(select(Location).where(Location.code == code))
+        if exists is None:
+            db.add(Location(code=code, shelf_count=shelves, has_sections=sections))
+            created += 1
+    await db.commit()
+    return created
 
 async def main() -> None:
     dry = "--dry-run" in sys.argv

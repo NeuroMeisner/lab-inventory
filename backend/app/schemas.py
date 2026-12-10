@@ -347,3 +347,38 @@ class GrantConsumptionReport(BaseModel):
     date_to: date | None
     items: list[ConsumptionItem]
     total_write_offs: int
+
+# ---------- Locations directory ----------
+class LocationDirCreate(BaseModel):
+    code: str = Field(min_length=3, max_length=50)
+    shelf_count: int | None = Field(default=None, ge=1, le=99)
+    has_sections: bool = False
+    note: str | None = None
+
+class LocationDirUpdate(BaseModel):
+    shelf_count: int | None = Field(default=None, ge=1, le=99)
+    has_sections: bool | None = None
+    note: str | None = None
+
+class LocationDirOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    code: str
+    shelf_count: int
+    has_sections: bool
+    note: str | None
+    created_at: datetime
+
+class MapShelf(BaseModel):
+    shelf: str
+    package_count: int
+
+class MapLocation(BaseModel):
+    code: str
+    room: str
+    furniture: str
+    shelf_count: int
+    has_sections: bool
+    note: str | None
+    in_directory: bool
+    shelves: list[MapShelf]

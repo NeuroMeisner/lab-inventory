@@ -47,7 +47,7 @@ export default function LocationPage() {
   return (
     <Stack spacing={2}>
       <Stack direction="row" alignItems="center" spacing={1}>
-        <IconButton onClick={() => navigate('/scan')} aria-label="back"><ArrowBackIcon /></IconButton>
+        <IconButton onClick={() => navigate(-1)} aria-label="back"><ArrowBackIcon /></IconButton>
         <Typography variant="h5" fontWeight={700}>{location}</Typography>
       </Stack>
 

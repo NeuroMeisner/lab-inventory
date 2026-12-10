@@ -143,3 +143,28 @@ export interface Page<T> {
   limit: number
   offset: number
 }
+
+export interface LocationInfo {
+  id: number
+  code: string
+  shelf_count: number
+  has_sections: boolean
+  note: string | null
+  created_at: string
+}
+
+export interface MapShelf {
+  shelf: string
+  package_count: number
+}
+
+export interface MapLocation {
+  code: string
+  room: string
+  furniture: string
+  shelf_count: number
+  has_sections: boolean
+  note: string | null
+  in_directory: boolean
+  shelves: MapShelf[]
+}

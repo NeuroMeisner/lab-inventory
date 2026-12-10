@@ -95,6 +95,6 @@ async def _clean_db(_engine):
     async with _engine.begin() as conn:
         await conn.execute(text(
             "TRUNCATE transactions, packages, nomenclature, purchase_orders, "
-            "users, grants, audit_log, account_link_codes, link_attempts "
+            "users, grants, audit_log, account_link_codes, link_attempts, locations "
             "RESTART IDENTITY CASCADE"
         ))

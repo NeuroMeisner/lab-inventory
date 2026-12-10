@@ -160,3 +160,13 @@ class LinkAttempt(Base):
     ip: Mapped[str | None] = mapped_column(String(45))
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     success: Mapped[bool] = mapped_column(Boolean, default=False, server_default=func.false())
+
+class Location(Base):
+    __tablename__ = "locations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    shelf_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    has_sections: Mapped[bool] = mapped_column(Boolean, default=False, server_default=func.false())
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
