@@ -1,5 +1,8 @@
+<<<<<<< HEAD
 ## 1. `agents.md` (создайте в корне репозитория)
 
+=======
+>>>>>>> 3e03f56a9fd7589fd45d7045908f47e388d800c5
 ```markdown
 # AGENTS.md — Lab Inventory System
 
