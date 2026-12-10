@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogContent, DialogTitle, Divider, IconButton, Stack,
+  Alert, Box, Button, Dialog, DialogContent, DialogTitle, Divider, IconButton, Snackbar, Stack,
   ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
@@ -32,6 +32,15 @@ export default function ScanPage() {
   const exitPlacementMode = () => {
     setPendingLocation(null)
     restartScanner()
+  }
+
+  const closeScanner = () => {
+    navigate('/')
+  }
+
+  const handleCloseScanner = () => {
+    if (pendingLocation) exitPlacementMode()
+    else navigate('/')
   }
 
   const onResult = async (text: string) => {
@@ -102,15 +111,32 @@ export default function ScanPage() {
         </Alert>
       )}
 
-      <Scanner
-        hint={pendingLocation ? `Scan package → ${pendingLocation}` : 'Scan a package or a location QR'}
-        onResult={onResult}
-        onCancel={pendingLocation ? exitPlacementMode : undefined}
-        paused={!!sheetPkg || !!movePkg}
-        resetSignal={resetSignal}
-      />
-
-      {message && <Alert severity={messageSeverity} onClose={() => setMessage(null)}>{message}</Alert>}
+      {!sheetPkg && !movePkg && (
+        <Dialog
+          open={!sheetPkg && !movePkg}
+          onClose={handleCloseScanner}
+          fullWidth
+          maxWidth="sm"
+        >
+          <Scanner
+            hint={pendingLocation ? `Scan package → ${pendingLocation}` : 'Scan a package or a location QR'}
+            onResult={onResult}
+            onCancel={pendingLocation ? exitPlacementMode : handleCloseScanner}
+            paused={!!sheetPkg || !!movePkg}
+            resetSignal={resetSignal}
+          />
+        </Dialog>
+      )}
+      <Snackbar
+        open={!!message}
+        autoHideDuration={4000}
+        onClose={() => setMessage(null)}
+        anchorOrigin={{ vertical: 'center', horizontal: 'center' }}
+      >
+        <Alert severity={messageSeverity} onClose={() => setMessage(null)} sx={{ minWidth: 280 }}>
+          {message}
+        </Alert>
+      </Snackbar>
 
       <Dialog open={!!sheetPkg} onClose={closeSheet} fullWidth maxWidth="sm">
         {sheetPkg && (

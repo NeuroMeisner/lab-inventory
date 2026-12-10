@@ -76,11 +76,26 @@ export default function Scanner({ onResult, onCancel, hint, accept, paused, rese
     fireTimerRef.current = window.setTimeout(() => onResultRef.current(text), delay)
   }
 
+  // Камера запускается при активном сканере и ПОЛНОСТЬЮ останавливается на паузе
+  // (поверх открыт диалог упаковки/перемещения). Зависимость от paused
+  // гарантирует чистый перезапуск декодера — без «зависшего» сканера.
   useEffect(() => {
+    const stopCamera = () => {
+      try { controlsRef.current?.stop() } catch { /* уже остановлен */ }
+      controlsRef.current = null
+      const stream = videoRef.current?.srcObject as MediaStream | null
+      stream?.getTracks().forEach((t) => t.stop())
+      if (videoRef.current) videoRef.current.srcObject = null
+    }
+
+    if (paused) {
+      stopCamera()
+      return
+    }
+
     let cancelled = false
     let localControls: IScannerControls | null = null
     let retryTimer: number | null = null
-    doneRef.current = false
 
     const hints = new Map()
     hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX])
@@ -125,13 +140,10 @@ export default function Scanner({ onResult, onCancel, hint, accept, paused, rese
       if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current)
       if (fireTimerRef.current) window.clearTimeout(fireTimerRef.current)
       try { localControls?.stop() } catch { /* уже остановлен */ }
-      controlsRef.current = null
-      const stream = videoRef.current?.srcObject as MediaStream | null
-      stream?.getTracks().forEach((t) => t.stop())
-      if (videoRef.current) videoRef.current.srcObject = null
+      stopCamera()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [paused])
 
   const toggleTorch = async () => {
     try {
