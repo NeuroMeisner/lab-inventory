@@ -119,7 +119,7 @@ export default function Layout() {
           square
           sx={{ borderRadius: 0, fontWeight: 800, bgcolor: 'secondary.main', color: 'secondary.contrastText' }}
         >
-          DEMO DATA — учебный контур. Данные ненастоящие, журнал можно сбрасывать.
+          DEMO DATA — training environment. Data is not real and can be reset.
         </Alert>
       )}
 

@@ -30,6 +30,10 @@ export interface Nomenclature {
   is_hazardous: boolean
   sds_link: string | null
   manufacturer_code: string | null
+  manufacturer: string | null
+  description: string | null
+  pack_size: number | null
+  external_id: string | null
   nomenclature_code: string
   created_at: string
   deactivated_at: string | null

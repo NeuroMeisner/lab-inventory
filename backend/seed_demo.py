@@ -2,6 +2,8 @@
 
 Только для демо-базы. Запускается сервисом migrate-demo.
 Полный сброс демо: python seed_demo.py --reset
+
+Скрипт идемпотентен: при повторном запуске пропускает уже созданные сущности.
 """
 import argparse
 import asyncio
@@ -9,7 +11,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import SessionLocal
@@ -84,30 +86,66 @@ def _tx(db, pkg, kind, *, user=None, grant=None, amount=None,
 
 
 async def seed_demo(db: AsyncSession) -> dict:
+    # Импортируем каталог (идемпотентно)
     await seed_catalog(db)
 
-    g1 = Grant(code="DEMO-G-01", manager_name="Иванов И.И.", expiry_date=date.today() + timedelta(days=365))
-    g2 = Grant(code="DEMO-G-02", manager_name="Петрова А.С.", expiry_date=date.today() + timedelta(days=180))
-    db.add_all([g1, g2])
+    # Создаём гранты (если не существуют)
+    g1 = await db.scalar(select(Grant).where(Grant.code == "DEMO-G-01"))
+    if g1 is None:
+        g1 = Grant(code="DEMO-G-01", manager_name="Иванов И.И.", expiry_date=date.today() + timedelta(days=365))
+        db.add(g1)
+        await db.flush()
 
-    admin = User(google_email="admin@lab.test", full_name="Lab Admin", role="admin")
-    s1 = User(google_email="demo.staff1@lab.test", full_name="Демо Сотрудник 1", role="user")
-    s2 = User(google_email="demo.staff2@lab.test", full_name="Демо Сотрудник 2", role="user")
-    db.add_all([admin, s1, s2])
+    g2 = await db.scalar(select(Grant).where(Grant.code == "DEMO-G-02"))
+    if g2 is None:
+        g2 = Grant(code="DEMO-G-02", manager_name="Петрова А.С.", expiry_date=date.today() + timedelta(days=180))
+        db.add(g2)
+        await db.flush()
+
+    # Создаём пользователей (если не существуют)
+    admin = await db.scalar(select(User).where(User.google_email == "admin@lab.test"))
+    if admin is None:
+        admin = User(google_email="admin@lab.test", full_name="Lab Admin", role="admin")
+        db.add(admin)
+
+    s1 = await db.scalar(select(User).where(User.google_email == "demo.staff1@lab.test"))
+    if s1 is None:
+        s1 = User(google_email="demo.staff1@lab.test", full_name="Демо Сотрудник 1", role="user", default_grant_id=g1.id)
+        db.add(s1)
+
+    s2 = await db.scalar(select(User).where(User.google_email == "demo.staff2@lab.test"))
+    if s2 is None:
+        s2 = User(google_email="demo.staff2@lab.test", full_name="Демо Сотрудник 2", role="user", default_grant_id=g2.id)
+        db.add(s2)
+
     await db.flush()
-    s1.default_grant_id = g1.id
-    s2.default_grant_id = g2.id
 
+    # Добавляем расширенные номенклатуры (если не существуют)
     for ext, cat, name, man, pack, unit, mode, mins, desc in EXTRA:
-        db.add(Nomenclature(
-            name=name, synonyms=[man, cat, desc], unit=unit, category=cat,
-            tracking_mode=mode, min_stock=mins, manufacturer=man, description=desc,
-            pack_size=Decimal(str(pack)), external_id=ext, nomenclature_code=await _code(db),
-        ))
+        existing = await db.scalar(select(Nomenclature).where(Nomenclature.external_id == ext))
+        if existing is None:
+            db.add(Nomenclature(
+                name=name, synonyms=[man, cat, desc], unit=unit, category=cat,
+                tracking_mode=mode, min_stock=mins, manufacturer=man, description=desc,
+                pack_size=Decimal(str(pack)), external_id=ext, nomenclature_code=await _code(db),
+            ))
     await db.flush()
 
+    # Получаем все номенклатуры
     noms = {n.external_id: n for n in (await db.execute(select(Nomenclature))).scalars().all()}
 
+    # Проверяем, есть ли уже упаковки (если есть — пропускаем создание демо-данных)
+    pkg_count = await db.scalar(select(func.count()).select_from(Package).where(Package.created_by_id == admin.id))
+    if pkg_count and pkg_count > 0:
+        print("Demo packages already exist — skipping package creation.")
+        return {
+            "grants": 2,
+            "users": 3,
+            "nomenclature_extra": len(EXTRA),
+            "packages": "already exist",
+        }
+
+    # Создаём упаковки
     eth = await _pkg(db, noms["demo-ethanol"], nominal=1000, current=350, zone="in_use",
                      location="L002-T01-01", placement="placed", batch="ETH-2401",
                      expiry=date.today() + timedelta(days=300), opened_by=s1, grant=g1, creator=admin, age_days=12)
@@ -142,6 +180,7 @@ async def seed_demo(db: AsyncSession) -> dict:
                     location="C001-T01-02", placement="placed", batch="SP25-02",
                     opened_by=s2, grant=g2, creator=admin, age_days=11)
 
+    # Создаём транзакции
     for p, who, days in [(eth, admin, 12), (ace, admin, 20), (glv, admin, 15), (t200, admin, 8),
                          (t1000, admin, 9), (f50, admin, 6), (f15, admin, 25), (mt, s1, 1),
                          (wp, admin, 14), (pd_expired, admin, 60), (fl, admin, 4), (sp, admin, 11)]:
@@ -159,6 +198,7 @@ async def seed_demo(db: AsyncSession) -> dict:
     _tx(db, sp, "correction", user=admin, amount=120, days_ago=1,
         comment="Демо-коррекция: пересчёт после инвентаризации, причина — расхождение при сверке")
 
+    # Создаём заказы
     db.add_all([
         PurchaseOrder(nomenclature_id=noms["17"].id, expected_quantity=Decimal("200"),
                       expected_date=date.today() + timedelta(days=14), supplier="LabSupply",

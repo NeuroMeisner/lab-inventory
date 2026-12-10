@@ -150,19 +150,19 @@ services:
         condition: service_healthy
 
 
-  telegram-bot:
-    build: ./telegram-bot
-    restart: unless-stopped
-    depends_on:
-      - backend
-    environment:
-      BOT_TOKEN: ${BOT_TOKEN:-}
-      BACKEND_URL: http://backend:8000/api/v1
-      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-change-me-internal-secret}
-      PWA_PUBLIC_URL: ${PWA_PUBLIC_URL:-https://lab.example.ru}
-      WEBHOOK_PORT: 8080
-    expose:
-      - "8080"
+#  telegram-bot:
+#    build: ./telegram-bot
+#    restart: unless-stopped
+#    depends_on:
+#      - backend
+#    environment:
+#      BOT_TOKEN: ${BOT_TOKEN:-}
+#      BACKEND_URL: http://backend:8000/api/v1
+#      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-change-me-internal-secret}
+#      PWA_PUBLIC_URL: ${PWA_PUBLIC_URL:-https://lab.example.ru}
+#      WEBHOOK_PORT: 8080
+#    expose:
+#      - "8080"
 
   # ---------- ДЕМО-КОНТУР (profile: demo) ----------
   db-demo:
