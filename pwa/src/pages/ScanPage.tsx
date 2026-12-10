@@ -18,6 +18,7 @@ export default function ScanPage() {
   const [zone, setZone] = useState<'storage' | 'in_use'>('storage')
   const [movePkg, setMovePkg] = useState<PackageInfo | null>(null)
   const [sheetPkg, setSheetPkg] = useState<PackageInfo | null>(null)
+  const [locationChoice, setLocationChoice] = useState<string | null>(null)  
   const [message, setMessage] = useState<string | null>(null)
   const [messageSeverity, setMessageSeverity] = useState<'success' | 'error'>('success')
   const sessionCount = useWriteOffSession((s) => s.items.length)
@@ -39,22 +40,32 @@ export default function ScanPage() {
   }
 
   const handleCloseScanner = () => {
-    if (pendingLocation) exitPlacementMode()
-    else navigate('/')
+    navigate('/')
+  }
+
+  const chooseMoveHere = () => {
+    if (!locationChoice) return
+    setPendingLocation(locationChoice)
+    setZone(locationChoice.startsWith('S-') ? 'storage' : 'in_use')
+    setLocationChoice(null)
+    restartScanner()
+  }
+  const chooseShowContents = () => {
+    if (!locationChoice) return
+    const loc = locationChoice
+    setLocationChoice(null)
+    navigate(`/location/${encodeURIComponent(loc)}`)
+  }
+  const cancelLocationChoice = () => {
+    setLocationChoice(null)
+    restartScanner()
   }
 
   const onResult = async (text: string) => {
     setMessage(null)
     const loc = parseLocationQr(text)
     if (loc) {
-      if (pendingLocation && loc === pendingLocation) {
-        showMsg(`Location ${loc} is already the target. Scan a package to place it here.`)
-      } else {
-        showMsg(`Target location: ${loc}. Now scan a package.`)
-      }
-      setPendingLocation(loc)
-      setZone(loc.startsWith('S-') ? 'storage' : 'in_use')
-      restartScanner()
+      setLocationChoice(loc)
       return
     }
     const ref = parseDatamatrix(text)
@@ -111,22 +122,35 @@ export default function ScanPage() {
         </Alert>
       )}
 
-      {!sheetPkg && !movePkg && (
-        <Dialog
-          open={!sheetPkg && !movePkg}
-          onClose={handleCloseScanner}
-          fullWidth
-          maxWidth="sm"
-        >
+      {!sheetPkg && !movePkg && !locationChoice && (
+        <Dialog open onClose={handleCloseScanner} fullWidth maxWidth="sm">
           <Scanner
             hint={pendingLocation ? `Scan package → ${pendingLocation}` : 'Scan a package or a location QR'}
             onResult={onResult}
-            onCancel={pendingLocation ? exitPlacementMode : handleCloseScanner}
-            paused={!!sheetPkg || !!movePkg}
+            onCancel={handleCloseScanner}
+            paused={!!sheetPkg || !!movePkg || !!locationChoice}
             resetSignal={resetSignal}
           />
         </Dialog>
       )}
+      <Dialog open={!!locationChoice} onClose={cancelLocationChoice} fullWidth maxWidth="xs">
+        {locationChoice && (
+          <>
+            <DialogTitle>Location {locationChoice}</DialogTitle>
+            <DialogContent>
+              <Stack spacing={1.5}>
+                <Button variant="contained" size="large" fullWidth onClick={chooseMoveHere}>
+                  Move here
+                </Button>
+                <Button variant="outlined" size="large" fullWidth onClick={chooseShowContents}>
+                  Show contents
+                </Button>
+                <Button size="large" fullWidth onClick={cancelLocationChoice}>Cancel</Button>
+              </Stack>
+            </DialogContent>
+          </>
+        )}
+      </Dialog>
       <Snackbar
         open={!!message}
         autoHideDuration={4000}

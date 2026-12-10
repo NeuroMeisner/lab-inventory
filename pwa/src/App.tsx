@@ -11,6 +11,7 @@ import OpenPackage from './pages/OpenPackage'
 import WriteOff from './pages/WriteOff'
 import BatchWriteOff from './pages/BatchWriteOff'
 import ScanPage from './pages/ScanPage'
+import LocationPage from './pages/LocationPage'
 import PackageDetails from './pages/PackageDetails'
 import PurchaseOrders from './pages/PurchaseOrders'
 import MyPackages from './pages/MyPackages'
@@ -27,6 +28,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/search" element={<Search />} />
             <Route path="/scan" element={<ScanPage />} />
+            <Route path="/location/:code" element={<LocationPage />} />            
             <Route path="/register" element={<Register />} />
             <Route path="/relocate" element={<Relocate />} />
             <Route path="/open" element={<OpenPackage />} />

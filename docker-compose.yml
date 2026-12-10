@@ -143,6 +143,8 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME: ${PUBLIC_ORIGIN}/auth
       KC_HEALTH_ENABLED: "true"
+      # Ограничиваем JVM: начальная память 256MB, максимальная 512MB, Metaspace 192MB
+      JAVA_OPTS_APPEND: "-Xms256m -Xmx512m -XX:MaxMetaspaceSize=192m"
     expose:
       - 8080
     depends_on:

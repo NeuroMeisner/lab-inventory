@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -168,6 +168,7 @@ class WriteOffBatchResult(BaseModel):
 async def list_packages(
     status: str | None = Query(default=None, description="placement_status: pending | placed"),
     location: str | None = None,
+    location_prefix: str | None = None,
     zone: str | None = None,
     grant_id: int | None = None,
     nomenclature_id: int | None = None,
@@ -181,6 +182,13 @@ async def list_packages(
         stmt = stmt.where(Package.placement_status == status)
     if location:
         stmt = stmt.where(Package.location == location)
+    if location_prefix:
+        stmt = stmt.where(
+            or_(
+                Package.location == location_prefix,
+                Package.location.startswith(location_prefix + "-"),
+            )
+        )    
     if zone:
         stmt = stmt.where(Package.zone == zone)
     if grant_id:
