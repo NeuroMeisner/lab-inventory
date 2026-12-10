@@ -30,8 +30,8 @@ cp .env.example .env
 
 | Переменная | Что указать |
 |---|---|
-| `PUBLIC_ORIGIN` | Внешний HTTPS-адрес боевого контура, напр. `https://10.55.124.157` |
-| `PUBLIC_ORIGIN_DEMO` | Адрес демо-контура, напр. `https://10.55.124.157:8443` |
+| `PUBLIC_ORIGIN` | Внешний HTTPS-адрес боевого контура, напр. `https://lab.inv.com` |
+| `PUBLIC_ORIGIN_DEMO` | Адрес демо-контура, напр. `https://lab.inv.com:8443` |
 | `INITIAL_ADMIN_EMAILS` | E-mail админов через запятую |
 | `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` | Вход в консоль Keycloak |
 | `APP_DB_PASSWORD` | Пароль прикладной роли `lab_app` |
