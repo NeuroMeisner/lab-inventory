@@ -8,7 +8,7 @@ import { api, errorDetail } from '../api/client'
 import type { MapLocation } from '../api/types'
 
 const TOP_DOWN = new Set(['RF', 'FZ'])
-const ROOM_TYPES: Record<string, string> = { S: 'Warehouse', C: 'Cell room', L: 'Laboratory', W: 'Office' }
+const ROOM_TYPES: Record<string, string> = { S: 'Storage', C: 'Cell room', L: 'Laboratory', W: 'Office' }
 const FURNITURE_TYPES: Record<string, string> = {
   C: 'Cabinet', R: 'Rack', T: 'Table', D: 'Drawer', F: 'Fume hood', RF: 'Fridge', FZ: 'Freezer',
 }

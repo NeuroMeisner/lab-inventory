@@ -170,3 +170,31 @@ class Location(Base):
     has_sections: Mapped[bool] = mapped_column(Boolean, default=False, server_default=func.false())
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+class InventorySession(Base):
+    __tablename__ = "inventory_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scope: Mapped[str] = mapped_column(String(50), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open", server_default="open")
+    note: Mapped[str | None] = mapped_column(Text)
+    started_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    closed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    lines = relationship("InventoryLine", lazy="selectin", cascade="all, delete-orphan")
+
+
+class InventoryLine(Base):
+    __tablename__ = "inventory_lines"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("inventory_sessions.id", ondelete="CASCADE"), nullable=False)
+    package_id: Mapped[int] = mapped_column(ForeignKey("packages.id"), nullable=False)
+    expected_amount: Mapped[float | None] = mapped_column(Numeric(10, 3))
+    counted_amount: Mapped[float | None] = mapped_column(Numeric(10, 3))
+    counted_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    counted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    package = relationship("Package", lazy="selectin")

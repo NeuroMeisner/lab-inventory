@@ -11,6 +11,7 @@ import { daysUntilExpiry, isExpired } from '../utils/fefo'
 import { cacheGet, cacheSet } from '../utils/idbCache'
 import { useAuthStore } from '../store/auth'
 import CorrectionPanel from '../components/CorrectionPanel'
+import { formatQty } from '../utils/quantity'
 
 interface CachedPackage {
   pkg: PackageDetail
@@ -105,7 +106,7 @@ export default function PackageDetails() {
         <Box>
           <Typography variant="caption" color="text.secondary">Amount</Typography>
           <Typography variant="h6">
-            {pkg.current_amount ?? '—'} / {pkg.nominal_amount ?? '—'} {pkg.unit}
+            {formatQty(pkg.current_amount, pkg.unit)} / {formatQty(pkg.nominal_amount, pkg.unit)} {pkg.unit}
           </Typography>
         </Box>
         <Box>
@@ -188,7 +189,7 @@ export default function PackageDetails() {
             <Box key={t.id} sx={{ p: 1.25, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
               <Typography variant="body2">
                 <b>{t.type}</b>
-                {t.amount != null && <> · {t.amount} {pkg.unit}</>}
+                {t.amount != null && <> · {formatQty(t.amount, pkg.unit)} {pkg.unit}</>}
                 {t.from_location && <> · {t.from_location} → {t.to_location}</>}
               </Typography>
               <Typography variant="caption" color="text.secondary">

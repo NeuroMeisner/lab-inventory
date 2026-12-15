@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Stack, TextField } from '@mui/material'
 import type { PackageInfo } from '../api/types'
 import { fractionAmount } from '../utils/amount'
+import { formatQty } from '../utils/quantity'
 
 interface Props {
   pkg: PackageInfo
@@ -40,22 +41,23 @@ export default function AmountPicker({ pkg, onPick, freeLabel = 'Continue withou
             onClick={() => onPick(String(n))}
             sx={{ flex: 1, minWidth: 84 }}
           >
-            {n} pcs
+            {n} {unit || 'pcs'}
           </Button>
         ))}
         {isMeasure &&
           ([['~1/4', 0.25], ['~1/2', 0.5], ['~3/4', 0.75]] as const).map(([label, frac]) => {
             const val = fractionAmount(pkg.nominal_amount, frac)
+            const shown = val != null ? formatQty(val, unit) : null
             return (
               <Button
                 key={label}
                 size="large"
                 variant="contained"
-                disabled={disabled || val == null}
-                onClick={() => onPick(String(val))}
+                disabled={disabled || shown == null}
+                onClick={() => onPick(shown)}
                 sx={{ flex: 1, minWidth: 96 }}
               >
-                {label}{val != null ? ` (${val} ${unit})` : ''}
+                {label}{shown != null ? ` (${shown} ${unit})` : ''}
               </Button>
             )
           })}
@@ -67,7 +69,7 @@ export default function AmountPicker({ pkg, onPick, freeLabel = 'Continue withou
           type="text"
           inputMode={isMeasure ? 'decimal' : 'numeric'}
           autoComplete="off"
-          label={isMeasure ? `Amount, ${unit}` : 'Other quantity, pcs'}
+          label={isMeasure ? `Amount, ${unit}` : `Other quantity, ${unit || 'pcs'}`}
           value={custom}
           onChange={(e) => setCustom(e.target.value.replace(isMeasure ? /[^0-9.,]/g : /[^0-9]/g, ''))}
         />

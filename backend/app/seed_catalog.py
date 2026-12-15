@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import SessionLocal
 from app.models import Location, Nomenclature
 from app.services.codes import generate_nomenclature_code
+from app.seed_locations import seed_locations
 
 # ext, category, name, manufacturer, pack, unit, stock, group, group_min, description
 ROWS: list[tuple] = [

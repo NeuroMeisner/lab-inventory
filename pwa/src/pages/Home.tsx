@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/auth'
 import { useWriteOffSession } from '../store/writeOffSession'
 import MapRoundedIcon from '@mui/icons-material/MapRounded'
+import StorageRoundedIcon from '@mui/icons-material/StorageRounded'
 
 export default function Home() {
   const navigate = useNavigate()
@@ -28,6 +29,7 @@ export default function Home() {
     { label: 'Map', icon: <MapRoundedIcon sx={{ fontSize: 32 }} />, color: '#7b1fa2', to: '/map' },
     { label: 'Register', icon: <AddBoxRoundedIcon sx={{ fontSize: 32 }} />, color: '#c62828', to: '/register', admin: true },
     { label: 'Admin panel', icon: <AdminPanelSettingsRoundedIcon sx={{ fontSize: 32 }} />, color: '#37474f', to: '/admin', admin: true },
+    { label: 'Locations', icon: <StorageRoundedIcon sx={{ fontSize: 32 }} />, color: '#00695c', to: '/admin/locations', admin: true },
   ].filter((t) => !('admin' in t) || !t.admin || user?.role === 'admin')
 
   return (

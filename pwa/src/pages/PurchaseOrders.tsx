@@ -6,6 +6,7 @@ import {
 import { api, errorDetail } from '../api/client'
 import type { Grant, Nomenclature, PurchaseOrder } from '../api/types'
 import { useAuthStore } from '../store/auth'
+import { formatQty } from '../utils/quantity'
 
 export default function PurchaseOrders() {
   const user = useAuthStore((s) => s.user)
@@ -106,6 +107,9 @@ export default function PurchaseOrders() {
   const splitValid = receivedTotal > 0 && (expectedTotal === 0 || receivedTotal <= expectedTotal)
 
   const visible = orders.filter((o) => o.status === statuses[tab])
+  const unitFor = (o: PurchaseOrder | null) =>
+    o?.nomenclature_id ? nomOptions.find((n) => n.id === o.nomenclature_id)?.unit ?? null : null
+  const recvUnit = receiving?.nomenclature_id ? unitFor(receiving) : (recvNom?.unit ?? null)
 
   return (
     <Stack spacing={2}>
@@ -138,7 +142,7 @@ export default function PurchaseOrders() {
                 <Chip size="small" label={o.status} color={o.status === 'ordered' ? 'primary' : 'default'} />
               </Stack>
               <Typography variant="body2" color="text.secondary">
-                Qty: {o.expected_quantity ?? '—'}{o.expected_date ? ` · expected ${o.expected_date}` : ''}
+                Qty: {formatQty(o.expected_quantity, unitFor(o))}{unitFor(o) ? ` ${unitFor(o)}` : ''}{o.expected_date ? ` · expected ${o.expected_date}` : ''}
                 {o.supplier ? ` · ${o.supplier}` : ''}{o.grant_code ? ` · ${o.grant_code}` : ''} · by {o.created_by_name ?? '—'}
               </Typography>
               {isAdmin && o.status === 'ordered' && (
@@ -216,7 +220,7 @@ export default function PurchaseOrders() {
             )}
 
             <Alert severity="info">
-              Expected quantity: <b>{receiving?.expected_quantity ?? '—'}</b>. Split into packages below.
+              Expected quantity: <b>{formatQty(receiving?.expected_quantity, recvUnit)}{recvUnit ? ` ${recvUnit}` : ''}</b>. Split into packages below.
             </Alert>
 
             <Stack spacing={1}>
@@ -249,8 +253,8 @@ export default function PurchaseOrders() {
             </Stack>
 
             <Typography variant="body2" color={splitValid ? 'text.secondary' : 'error.main'}>
-              Entered: {receivedTotal} of {expectedTotal}
-              {remaining !== 0 ? ` · ${remaining > 0 ? 'remaining' : 'over'} ${Math.abs(remaining)}` : ' · matches expected'}
+              Entered: {formatQty(receivedTotal, recvUnit)} of {formatQty(expectedTotal, recvUnit)}
+              {remaining !== 0 ? ` · ${remaining > 0 ? 'remaining' : 'over'} ${formatQty(Math.abs(remaining), recvUnit)}` : ' · matches expected'}
             </Typography>
 
             <Divider />

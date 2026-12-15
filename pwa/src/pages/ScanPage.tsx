@@ -10,6 +10,7 @@ import type { PackageInfo } from '../api/types'
 import Scanner from '../components/Scanner'
 import { parseDatamatrix, parseLocationQr } from '../utils/gs1'
 import { useWriteOffSession } from '../store/writeOffSession'
+import { formatQty } from '../utils/quantity'
 
 export default function ScanPage() {
   const navigate = useNavigate()
@@ -175,8 +176,8 @@ export default function ScanPage() {
             <DialogContent>
               <Stack spacing={1.5} sx={{ mb: 2 }}>
                 <Typography variant="body1">
-                  <b>{sheetPkg.current_amount ?? '—'} {sheetPkg.unit ?? ''}</b>
-                  {sheetPkg.nominal_amount != null ? ` / ${sheetPkg.nominal_amount} ${sheetPkg.unit ?? ''}` : ''}
+                  <b>{formatQty(sheetPkg.current_amount, sheetPkg.unit)} {sheetPkg.unit ?? ''}</b>
+                  {sheetPkg.nominal_amount != null ? ` / ${formatQty(sheetPkg.nominal_amount, sheetPkg.unit)} ${sheetPkg.unit ?? ''}` : ''} 
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {sheetPkg.location ?? 'not placed'} · {sheetPkg.zone === 'storage' ? 'Storage' : 'In use'}

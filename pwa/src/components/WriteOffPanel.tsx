@@ -5,6 +5,7 @@ import type { PackageInfo } from '../api/types'
 import { api, errorDetail } from '../api/client'
 import { useOutboxStore } from '../store/outbox'
 import AmountPicker from './AmountPicker'
+import { formatQty } from '../utils/quantity'
 
 interface Props {
   pkg: PackageInfo
@@ -34,7 +35,7 @@ export default function WriteOffPanel({ pkg, grants, onDone }: Props) {
       const { data } = await api.post(`/packages/${pkg.id}/write-off`, body)
       const after = data.current_amount ?? null
       setSeverity('success')
-      setMessage(`Written off${value ? ` ${value} ${pkg.unit ?? ''}` : ''}. ${before ?? '—'} → ${after ?? '—'} ${pkg.unit ?? ''}`)
+      setMessage(`Written off${value ? ` ${formatQty(value, pkg.unit)} ${pkg.unit ?? ''}` : ''}. ${formatQty(before, pkg.unit)} → ${formatQty(after, pkg.unit)} ${pkg.unit ?? ''}`)
       setUndo({ prev: before, next: after, amount: value })
       onDone?.()
     } catch (err: any) {
@@ -117,7 +118,7 @@ export default function WriteOffPanel({ pkg, grants, onDone }: Props) {
 
       {pkg.current_amount != null && pkg.tracking_mode !== 'free' && (
         <Typography variant="body2" color="text.secondary">
-          Current amount: {pkg.current_amount} {pkg.unit}
+          Current amount: {formatQty(pkg.current_amount, pkg.unit)} {pkg.unit}
         </Typography>
       )}
 
@@ -127,7 +128,7 @@ export default function WriteOffPanel({ pkg, grants, onDone }: Props) {
         open={!!undo}
         autoHideDuration={8000}
         onClose={dismissUndo}
-        message={undo ? `Written off: ${undo.prev ?? '—'} → ${undo.next ?? '—'} ${pkg.unit ?? ''}` : ''}
+        message={undo ? `Written off: ${formatQty(undo.prev, pkg.unit)} → ${formatQty(undo.next, pkg.unit)} ${pkg.unit ?? ''}` : ''}
         action={
           <Button color="inherit" size="large" onClick={dismissUndo}>
             OK

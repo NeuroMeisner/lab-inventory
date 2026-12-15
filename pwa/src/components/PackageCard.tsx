@@ -4,6 +4,7 @@ import type { PackageInfo } from '../api/types'
 import { api } from '../api/client'
 import { isExpired } from '../utils/fefo'
 import { successFeedback } from '../utils/sound'
+import { formatQty } from '../utils/quantity'
 
 interface Props {
   pkg: PackageInfo
@@ -26,8 +27,8 @@ export default function PackageCard({ pkg, onUpdated, currentUserId }: Props) {
 
   const amountText =
     pkg.current_amount != null
-      ? `${pkg.current_amount} / ${pkg.nominal_amount ?? '?'} ${pkg.unit ?? ''}`
-      : `${pkg.nominal_amount ?? ''} ${pkg.unit ?? ''}`
+      ? `${formatQty(pkg.current_amount, pkg.unit)} / ${pkg.nominal_amount != null ? formatQty(pkg.nominal_amount, pkg.unit) : '?'} ${pkg.unit ?? ''}`
+      : `${pkg.nominal_amount != null ? formatQty(pkg.nominal_amount, pkg.unit) : ''} ${pkg.unit ?? ''}`
 
   return (
     <Card

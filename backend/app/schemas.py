@@ -367,6 +367,7 @@ class LocationDirOut(BaseModel):
     shelf_count: int
     has_sections: bool
     note: str | None
+    package_count: int = 0
     created_at: datetime
 
 class MapShelf(BaseModel):
@@ -382,3 +383,53 @@ class MapLocation(BaseModel):
     note: str | None
     in_directory: bool
     shelves: list[MapShelf]
+
+# ---------- Inventory ----------
+class InventorySessionCreate(BaseModel):
+    scope: str = Field(min_length=3, max_length=50)
+    note: str | None = None
+
+class InventoryCountRequest(BaseModel):
+    package_id: int
+    counted_amount: Decimal = Field(ge=0)
+
+class InventoryCloseRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+    apply_missing_as_zero: bool = False
+
+class InventoryLineOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    package_id: int
+    expected_amount: Decimal | None
+    counted_amount: Decimal | None
+    counted_at: datetime | None
+    package_code: str | None = None
+    nomenclature_name: str | None = None
+    unit: str | None = None
+    tracking_mode: str | None = None
+    location: str | None = None
+    current_amount: Decimal | None = None
+
+class InventorySessionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    scope: str
+    status: str
+    note: str | None
+    started_at: datetime
+    closed_at: datetime | None
+
+class InventorySessionListItem(InventorySessionOut):
+    lines_total: int
+    counted: int
+    discrepancies: int
+
+class InventorySessionDetail(InventorySessionOut):
+    lines: list[InventoryLineOut]
+
+class InventoryCloseResult(BaseModel):
+    session_id: int
+    status: str
+    corrections_applied: int
+    skipped: int

@@ -9,6 +9,7 @@ import { api, errorDetail } from '../api/client'
 import type { Grant, Nomenclature, PackageInfo, TransactionInfo, User } from '../api/types'
 import { downloadCsv } from '../utils/csv'
 import { useAuthStore } from '../store/auth'
+import { formatQty } from '../utils/quantity'
 
 const TABS = ['Nomenclature', 'Packages', 'Transactions', 'Users', 'Grants', 'Reports']
 
@@ -223,7 +224,7 @@ export default function Admin() {
             {packages.map((p) => (
               <TableRow key={p.id}>
                 <TableCell>{p.display_code}</TableCell><TableCell>{p.nomenclature_name}</TableCell>
-                <TableCell>{p.current_amount ?? '—'}/{p.nominal_amount ?? '—'}</TableCell>
+                <TableCell>{formatQty(p.current_amount, p.unit)}/{formatQty(p.nominal_amount, p.unit)}</TableCell>
                 <TableCell>{p.zone}</TableCell><TableCell>{p.location ?? '—'}</TableCell><TableCell>{p.placement_status}</TableCell>
                 <TableCell>
                   <Button size="small" color="warning" onClick={() => navigate(`/package/${p.id}?action=correction`)}>
@@ -258,7 +259,7 @@ export default function Admin() {
                 <TableRow key={t.id}>
                   <TableCell>{new Date(t.timestamp).toLocaleString()}</TableCell><TableCell>{t.package_code}</TableCell>
                   <TableCell>{t.user_name ?? '—'}</TableCell><TableCell>{t.type}</TableCell>
-                  <TableCell>{t.amount ?? ''}</TableCell><TableCell>{t.from_location ?? ''} → {t.to_location ?? ''}</TableCell>
+                  <TableCell>{t.amount != null ? formatQty(t.amount, null) : ''}</TableCell><TableCell>{t.from_location ?? ''} → {t.to_location ?? ''}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -375,7 +376,7 @@ export default function Admin() {
                   {report.items.map((i: any) => (
                     <TableRow key={i.nomenclature_id}>
                       <TableCell>{i.name}</TableCell><TableCell>{i.unit}</TableCell>
-                      <TableCell>{i.total_amount}</TableCell><TableCell>{i.write_off_count}</TableCell>
+                      <TableCell>{formatQty(i.total_amount, i.unit)}</TableCell><TableCell>{i.write_off_count}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

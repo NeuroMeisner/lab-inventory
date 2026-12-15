@@ -12,6 +12,7 @@ import AmountPicker from '../components/AmountPicker'
 import { parseDatamatrix } from '../utils/gs1'
 import { useWriteOffSession } from '../store/writeOffSession'
 import { useOutboxStore } from '../store/outbox'
+import { formatQty } from '../utils/quantity'
 
 interface BatchResult {
   success: number
@@ -137,7 +138,7 @@ export default function BatchWriteOff() {
                 }
               >
                 <ListItemText
-                  primary={`${i.name} — ${i.amount ?? 'free'} ${i.unit ?? ''}`}
+                  primary={`${i.name} — ${i.amount != null ? formatQty(i.amount, i.unit) : 'free'} ${i.unit ?? ''}`}
                   secondary={`${i.displayCode}${i.grantLabel ? ` · ${i.grantLabel}` : ''}`}
                   primaryTypographyProps={{ fontWeight: 600 }}
                 />
@@ -160,7 +161,7 @@ export default function BatchWriteOff() {
                 {current.nomenclature_name}
               </Typography>
               <Typography variant="body1">
-                Remaining: <b>{current.current_amount ?? '—'} {current.unit ?? ''}</b>
+                Remaining: <b>{formatQty(current.current_amount, current.unit)} {current.unit ?? ''}</b>
                 {current.grant_code ? ` · Grant: ${current.grant_code}` : ''}
               </Typography>
               <AmountPicker pkg={current} onPick={addItem} freeLabel="Add without amount" />

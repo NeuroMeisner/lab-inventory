@@ -60,3 +60,15 @@ async def test_locations_summary(client):
 async def test_locations_summary_requires_auth(client):
     r = await client.get("/api/v1/locations/summary")
     assert r.status_code == 401
+
+async def test_locations_list_includes_package_count(client):
+    admin = await login(client, "admin@lab.test")
+    await client.post("/api/v1/locations", json={"code": "L002-C01"}, headers=admin)
+    nom = await create_nomenclature(client, admin)
+    await create_package(client, admin, nom["id"], location="L002-C01-01-A")
+    await create_package(client, admin, nom["id"], location="L002-C01-02")
+
+    r = await client.get("/api/v1/locations", headers=admin)
+    assert r.status_code == 200
+    entry = next(x for x in r.json() if x["code"] == "L002-C01")
+    assert entry["package_count"] == 2

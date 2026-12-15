@@ -10,8 +10,8 @@ from app.schemas import LocationDirCreate, LocationDirOut, LocationDirUpdate, Ma
 router = APIRouter(prefix="/locations", tags=["locations"])
 
 # Число полок по умолчанию по типу мебели
-DEFAULT_SHELVES = {"C": 5, "R": 5, "T": 1, "D": 1, "F": 2, "RF": 4, "FZ": 4}
-
+DEFAULT_SHELVES = {"C": 5, "R": 5, "T": 1, "D": 1, "F": 2, "RF": 4, "FZ": 4, "B": 1}
+#---------------------------------------------------------------------------
 
 def furniture_type_of(code: str) -> str:
     parts = code.split("-")
@@ -25,7 +25,25 @@ async def list_locations(
     _: User = Depends(get_current_user),
 ):
     rows = (await db.execute(select(Location).order_by(Location.code))).scalars().all()
-    return [LocationDirOut.model_validate(r) for r in rows]
+    pkg_rows = (await db.execute(
+        select(Package.location, func.count(Package.id))
+        .where(Package.location.isnot(None))
+        .group_by(Package.location)
+    )).all()
+    counts = {loc: int(cnt) for loc, cnt in pkg_rows}
+
+    out = []
+    for r in rows:
+        total = sum(
+            cnt for loc, cnt in counts.items()
+            if loc == r.code or loc.startswith(r.code + "-")
+        )
+        out.append(LocationDirOut(
+            id=r.id, code=r.code, shelf_count=r.shelf_count,
+            has_sections=r.has_sections, note=r.note,
+            created_at=r.created_at, package_count=total,
+        ))
+    return out
 
 
 @router.get("/summary")
@@ -59,15 +77,19 @@ async def locations_map(
     counts = {loc: int(cnt) for loc, cnt in pkg_rows}
 
     def shelves_for(code: str, shelf_count: int) -> list[dict]:
-        out = []
-        for i in range(1, shelf_count + 1):
-            shelf = f"{i:02d}"
+        def count(shelf: str) -> int:
             prefix = f"{code}-{shelf}"
-            total = sum(
+            return sum(
                 cnt for loc, cnt in counts.items()
                 if loc == prefix or loc.startswith(prefix + "-")
             )
-            out.append({"shelf": shelf, "package_count": total})
+        out = [
+            {"shelf": f"{i:02d}", "package_count": count(f"{i:02d}")}
+            for i in range(1, shelf_count + 1)
+        ]
+        zero = count("00")
+        if zero:
+            out.insert(0, {"shelf": "00", "package_count": zero})
         return out
 
     result: list[dict] = []

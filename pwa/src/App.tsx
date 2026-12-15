@@ -18,6 +18,7 @@ import MyPackages from './pages/MyPackages'
 import LinkAccounts from './pages/LinkAccounts'
 import Admin from './pages/Admin'
 import StorageMapPage from './pages/StorageMapPage'
+import LocationsPanel from './components/LocationsPanel'
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/my-packages" element={<MyPackages />} />
             <Route path="/link-telegram" element={<LinkAccounts />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/admin/locations" element={<LocationsPanel />} />            
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

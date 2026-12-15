@@ -150,6 +150,7 @@ export interface LocationInfo {
   shelf_count: number
   has_sections: boolean
   note: string | null
+  package_count: number
   created_at: string
 }
 
@@ -167,4 +168,44 @@ export interface MapLocation {
   note: string | null
   in_directory: boolean
   shelves: MapShelf[]
+}
+
+export interface InventoryLine {
+  id: number
+  package_id: number
+  expected_amount: number | null
+  counted_amount: number | null
+  counted_at: string | null
+  package_code: string | null
+  nomenclature_name: string | null
+  unit: string | null
+  tracking_mode: string | null
+  location: string | null
+  current_amount: number | null
+}
+
+export interface InventorySession {
+  id: number
+  scope: string
+  status: 'open' | 'closed' | 'cancelled'
+  note: string | null
+  started_at: string
+  closed_at: string | null
+}
+
+export interface InventorySessionListItem extends InventorySession {
+  lines_total: number
+  counted: number
+  discrepancies: number
+}
+
+export interface InventorySessionDetail extends InventorySession {
+  lines: InventoryLine[]
+}
+
+export interface InventoryCloseResult {
+  session_id: number
+  status: string
+  corrections_applied: number
+  skipped: number
 }

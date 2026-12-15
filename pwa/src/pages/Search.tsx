@@ -6,6 +6,7 @@ import { useDebounce } from '../hooks/useDebounce'
 import { sortByFefo } from '../utils/fefo'
 import PackageCard from '../components/PackageCard'
 import { useAuthStore } from '../store/auth'
+import { formatQty } from '../utils/quantity'
 
 export default function Search() {
   const user = useAuthStore((s) => s.user)
@@ -138,8 +139,8 @@ export default function Search() {
             <Typography fontWeight={700}>{r.name}</Typography>
             <Typography variant="body2" color="text.secondary">
               {r.category} · {r.unit}{r.cas_number ? ` · CAS ${r.cas_number}` : ''} · available: {r.packages_available} pkgs
-              {r.total_amount > 0 ? ` (${r.total_amount} ${r.unit})` : ''}
-              {r.expired_amount > 0 && ` · expired: ${r.expired_amount} ${r.unit}`}
+              {Number(r.total_amount) > 0 ? ` (${formatQty(r.total_amount, r.unit)} ${r.unit})` : ''}
+              {Number(r.expired_amount) > 0 && ` · expired: ${formatQty(r.expired_amount, r.unit)} ${r.unit}`}
             </Typography>
           </Box>
         ))}
