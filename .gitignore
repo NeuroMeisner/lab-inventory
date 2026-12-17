@@ -26,6 +26,13 @@ pwa/certs/
 infra/certs/*.key
 infra/certs/*.srl
 
+# ===== Библиотека =====
+# library_data/
+# library_demo_data/
+# library_inbox/
+# library_inbox_demo/
+library*/*.*
+
 # ===== Логи и временные файлы =====
 *.log
 npm-debug.log*
