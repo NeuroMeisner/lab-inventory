@@ -270,3 +270,35 @@ export interface LibraryReindexResult {
   skipped: number
   remaining: number
 }
+
+export interface InboxFile {
+  rel_path: string
+  file_name: string
+  category: string
+  size_bytes: number
+  status: 'ready' | 'duplicate' | 'unsupported' | 'too_large'
+  reason: string | null
+}
+
+export interface InboxPreview {
+  inbox_dir: string
+  files: InboxFile[]
+  ready_count: number
+}
+
+export interface ImportItemResult {
+  rel_path: string
+  file_name: string
+  category: string
+  status: 'created' | 'skipped' | 'error'
+  reason: string | null
+  doc_id: number | null
+}
+
+export interface ImportResult {
+  created: number
+  skipped: number
+  failed: number
+  indexed: number
+  items: ImportItemResult[]
+}

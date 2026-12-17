@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     google_client_id: str = ""
 
     library_dir: str = "/data/library"
+    library_inbox_dir: str = "/data/library-inbox"
     library_max_mb: int = 50
     library_max_djvu_mb: int = 300
     library_use_accel: bool = True

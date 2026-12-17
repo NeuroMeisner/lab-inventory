@@ -497,3 +497,32 @@ class LibraryReindexResult(BaseModel):
     extracted: int
     skipped: int
     remaining: int
+
+# ---------- Library inbox ----------
+class InboxFileOut(BaseModel):
+    rel_path: str
+    file_name: str
+    category: str
+    size_bytes: int
+    status: str
+    reason: str | None
+
+class InboxPreview(BaseModel):
+    inbox_dir: str
+    files: list[InboxFileOut]
+    ready_count: int
+
+class ImportItemResult(BaseModel):
+    rel_path: str
+    file_name: str
+    category: str
+    status: str
+    reason: str | None
+    doc_id: int | None
+
+class ImportResult(BaseModel):
+    created: int
+    skipped: int
+    failed: int
+    indexed: int
+    items: list[ImportItemResult]

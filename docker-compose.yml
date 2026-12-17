@@ -57,8 +57,10 @@ services:
       TELEGRAM_BOT_WEBHOOK_URL: ${TELEGRAM_BOT_WEBHOOK_URL:-http://telegram-bot:8080/bot/webhook}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@lab.test}
       LIBRARY_DIR: /data/library
+      LIBRARY_INBOX_DIR: /data/library-inbox
     volumes:
       - ./library_data:/data/library
+      - ./library_inbox:/data/library-inbox
     expose:
       - "8000"
     command: uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
@@ -227,8 +229,10 @@ services:
       TELEGRAM_BOT_WEBHOOK_URL: ""
       BOT_TOKEN: ""
       LIBRARY_DIR: /data/library
+      LIBRARY_INBOX_DIR: /data/library-inbox
     volumes:
       - ./library_demo_data:/data/library
+      - ./library_inbox_demo:/data/library-inbox
     expose:
       - "8000"
     command: uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000

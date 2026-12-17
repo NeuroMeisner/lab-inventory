@@ -11,9 +11,11 @@ from app.api.deps import get_current_user, require_admin
 from app.config import settings
 from app.database import get_db
 from app.models import AuditLog, Document, DocumentRevision, DocumentView, User
+from app.services import library_import
 from app.schemas import (
     DocumentOut, DocumentPage, DocumentRevisionOut, DocumentUpdate, DocumentViewOut,
     LibraryCategory, LibraryReindexResult,
+    InboxPreview, InboxFileOut, ImportResult, ImportItemResult,
 )
 from app.services import library_storage as storage
 from app.services.library_text import HEADLINE_OPTS, extract_text, prefix_tsquery
@@ -380,6 +382,105 @@ async def reindex(
         processed=processed, extracted=extracted, skipped=skipped, remaining=int(remaining),
     )
 
+@router.get("/import/preview", response_model=InboxPreview)
+async def inbox_preview(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Список файлов в приёмной зоне без их импорта."""
+    files = library_import.scan_files()
+    existing = set((await db.execute(select(Document.file_name))).scalars().all())
+    items: list[InboxFileOut] = []
+    ready = 0
+    for f in files:
+        status, reason = library_import.classify(f, existing)
+        items.append(InboxFileOut(
+            rel_path=f.rel_path, file_name=f.file_name, category=f.category,
+            size_bytes=f.size_bytes, status=status, reason=reason,
+        ))
+        if status == "ready":
+            ready += 1
+    return InboxPreview(inbox_dir=str(library_import.inbox_dir()), files=items, ready_count=ready)
+
+
+@router.post("/import", response_model=ImportResult)
+async def run_import(
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Импортирует файлы из приёмной зоны в библиотеку."""
+    root = library_import.inbox_dir()
+    files = library_import.scan_files()
+    existing = set((await db.execute(select(Document.file_name))).scalars().all())
+
+    created = skipped = failed = indexed = 0
+    results: list[ImportItemResult] = []
+
+    for f in files:
+        status, reason = library_import.classify(f, existing)
+        if status != "ready":
+            skipped += 1
+            results.append(ImportItemResult(
+                rel_path=f.rel_path, file_name=f.file_name, category=f.category,
+                status=status, reason=reason, doc_id=None,
+            ))
+            continue
+
+        src = root / f.rel_path
+        try:
+            stored = await anyio.to_thread.run_sync(library_import.store_file_to_library, src)
+            title = library_import.title_from_name(f.file_name)
+            doc = Document(
+                title=title or f.file_name,
+                category=f.category,
+                file_name=stored.file_name,
+                stored_name=stored.stored_name,
+                mime_type=stored.mime_type,
+                size_bytes=stored.size_bytes,
+                sha256=stored.sha256,
+                version=1,
+                uploaded_by_id=admin.id,
+            )
+            db.add(doc)
+            await db.flush()
+
+            path = storage.path_for(stored.stored_name)
+            text = await anyio.to_thread.run_sync(extract_text, path, stored.mime_type)
+            doc.content_text = text
+
+            db.add(DocumentRevision(
+                document_id=doc.id, version=1,
+                file_name=stored.file_name, stored_name=stored.stored_name,
+                mime_type=stored.mime_type, size_bytes=stored.size_bytes, sha256=stored.sha256,
+                note="Imported from inbox", uploaded_by_id=admin.id,
+            ))
+            db.add(AuditLog(
+                entity_type="document", entity_id=doc.id, field_name="created",
+                new_value=f"{doc.title} ({doc.category})", changed_by_id=admin.id,
+                reason="Imported from inbox",
+            ))
+            await db.commit()
+
+            src.unlink(missing_ok=True)
+            existing.add(f.file_name)
+            created += 1
+            if text:
+                indexed += 1
+            results.append(ImportItemResult(
+                rel_path=f.rel_path, file_name=f.file_name, category=f.category,
+                status="created", reason=None, doc_id=doc.id,
+            ))
+        except Exception as exc:  # noqa: BLE001 — отчёт по каждому файлу
+            failed += 1
+            results.append(ImportItemResult(
+                rel_path=f.rel_path, file_name=f.file_name, category=f.category,
+                status="error", reason=str(exc), doc_id=None,
+            ))
+
+    library_import.cleanup_empty_dirs()
+    return ImportResult(
+        created=created, skipped=skipped, failed=failed, indexed=indexed, items=results,
+    )
 
 @router.delete("/documents/{doc_id}", status_code=204)
 async def archive_document(

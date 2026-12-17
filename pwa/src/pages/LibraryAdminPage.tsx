@@ -28,9 +28,12 @@ import TableChartRoundedIcon from '@mui/icons-material/TableChartRounded'
 import ArticleRoundedIcon from '@mui/icons-material/ArticleRounded'
 import ImageRoundedIcon from '@mui/icons-material/ImageRounded'
 import InsertDriveFileRoundedIcon from '@mui/icons-material/InsertDriveFileRounded'
+import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded'
+
+import type { InboxPreview, ImportResult, LibraryCategory, LibraryDocument, LibraryReindexResult } from '../api/types'
+
 import { useNavigate } from 'react-router-dom'
 import { api, errorDetail } from '../api/client'
-import type { LibraryCategory, LibraryDocument, LibraryReindexResult } from '../api/types'
 import { useAuthStore } from '../store/auth'
 import { useDebounce } from '../hooks/useDebounce'
 import DocumentDialog from '../components/DocumentDialog'
@@ -167,6 +170,11 @@ export default function LibraryAdminPage() {
   const [archiveDoc, setArchiveDoc] = useState<LibraryDocument | null>(null)
   const [reindexing, setReindexing] = useState(false)
   const [reindexResult, setReindexResult] = useState<LibraryReindexResult | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importPreview, setImportPreview] = useState<InboxPreview | null>(null)
+  const [importLoading, setImportLoading] = useState(false)
+  const [importBusy, setImportBusy] = useState(false)
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
 
   const runReindex = async (force = false) => {
     setReindexing(true); setError(null)
@@ -175,6 +183,31 @@ export default function LibraryAdminPage() {
       setReindexResult(data)
       setNotice(`Indexed ${data.extracted} of ${data.processed} documents`)
     } catch (e) { setError(errorDetail(e)) } finally { setReindexing(false) }
+  }
+
+  const openImport = async () => {
+    setImportOpen(true); setImportResult(null); setImportLoading(true); setError(null)
+    try {
+      const { data } = await api.get('/library/import/preview')
+      setImportPreview(data)
+    } catch (e) { setError(errorDetail(e)); setImportOpen(false) }
+    finally { setImportLoading(false) }
+  }
+
+  const runImport = async () => {
+    setImportBusy(true); setError(null)
+    try {
+      const { data } = await api.post('/library/import')
+      setImportResult(data)
+      setNotice(`Import: ${data.created} added, ${data.skipped} skipped, ${data.failed} failed`)
+      loadCategories(); await reload()
+    } catch (e) { setError(errorDetail(e)) }
+    finally { setImportBusy(false) }
+  }
+
+  const closeImport = () => {
+    if (importBusy) return
+    setImportOpen(false); setImportPreview(null); setImportResult(null)
   }
 
   const folderOptions = useMemo(
@@ -469,6 +502,10 @@ export default function LibraryAdminPage() {
 
       <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 3 }}>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Button variant="contained" startIcon={<FolderOpenRoundedIcon />} onClick={openImport}>
+            Import from inbox
+          </Button>
+          <Divider orientation="vertical" flexItem />
           <Button variant="outlined" onClick={() => runReindex(false)} disabled={reindexing}>
             {reindexing ? 'Indexing…' : 'Index text for search'}
           </Button>
@@ -915,6 +952,80 @@ export default function LibraryAdminPage() {
         </DialogActions>
       </Dialog>
       <LibraryActivity />
+      <Dialog open={importOpen} onClose={closeImport} fullWidth maxWidth="md">
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <FolderOpenRoundedIcon fontSize="small" /> Import from inbox
+        </DialogTitle>
+        <DialogContent>
+          {importLoading && (
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ py: 2 }}>
+              <CircularProgress size={22} />
+              <Typography variant="body2" color="text.secondary">Scanning inbox…</Typography>
+            </Stack>
+          )}
+
+          {!importLoading && importPreview && (
+            <Stack spacing={1.5} sx={{ mt: 1 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                Server folder: {importPreview.inbox_dir}
+              </Typography>
+
+              {importPreview.files.length === 0 && (
+                <Alert severity="info">
+                  The inbox is empty. Upload files over SFTP into per-category folders, then import.
+                </Alert>
+              )}
+
+              {importPreview.files.length > 0 && (
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>File</TableCell>
+                      <TableCell>Folder</TableCell>
+                      <TableCell align="right">Size</TableCell>
+                      <TableCell align="center">Status</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {importPreview.files.map((f) => (
+                      <TableRow key={f.rel_path} hover>
+                        <TableCell sx={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.file_name}>
+                          {f.file_name}
+                        </TableCell>
+                        <TableCell>{f.category}</TableCell>
+                        <TableCell align="right">{formatBytes(f.size_bytes)}</TableCell>
+                        <TableCell align="center">
+                          {f.status === 'ready' && <Chip size="small" color="success" label="ready" />}
+                          {f.status === 'duplicate' && <Chip size="small" label="duplicate" />}
+                          {f.status === 'unsupported' && <Chip size="small" color="warning" label="unsupported" />}
+                          {f.status === 'too_large' && <Chip size="small" color="error" label="too large" />}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+
+              {importResult && (
+                <Alert severity={importResult.failed > 0 ? 'warning' : 'success'}>
+                  Created <b>{importResult.created}</b> · skipped <b>{importResult.skipped}</b> ·
+                  failed <b>{importResult.failed}</b> · text indexed in <b>{importResult.indexed}</b>
+                </Alert>
+              )}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={closeImport} disabled={importBusy}>Close</Button>
+          <Button
+            variant="contained" startIcon={<FolderOpenRoundedIcon />}
+            disabled={importLoading || importBusy || !importPreview || importPreview.ready_count === 0}
+            onClick={runImport}
+          >
+            {importBusy ? 'Importing…' : `Import ${importPreview?.ready_count ?? 0} file${(importPreview?.ready_count ?? 0) === 1 ? '' : 's'}`}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <DocumentDialog doc={viewDoc} onClose={() => setViewDoc(null)} />
 
       <Snackbar
