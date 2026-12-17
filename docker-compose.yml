@@ -58,6 +58,9 @@ services:
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@lab.test}
       LIBRARY_DIR: /data/library
       LIBRARY_INBOX_DIR: /data/library-inbox
+      LIBRARY_HOST_PATH: ./library_data
+      LIBRARY_INBOX_HOST_PATH: ./library_inbox
+      LIBRARY_REQUIRE_MOUNT: "true"
     volumes:
       - ./library_data:/data/library
       - ./library_inbox:/data/library-inbox
@@ -172,6 +175,9 @@ services:
 #    expose:
 #      - "8080"
 
+
+
+
   # ---------- ДЕМО-КОНТУР (profile: demo) ----------
   db-demo:
     image: postgres:15-alpine
@@ -230,6 +236,9 @@ services:
       BOT_TOKEN: ""
       LIBRARY_DIR: /data/library
       LIBRARY_INBOX_DIR: /data/library-inbox
+      LIBRARY_HOST_PATH: ./library_demo_data
+      LIBRARY_INBOX_HOST_PATH: ./library_inbox_demo
+      LIBRARY_REQUIRE_MOUNT: "true"
     volumes:
       - ./library_demo_data:/data/library
       - ./library_inbox_demo:/data/library-inbox

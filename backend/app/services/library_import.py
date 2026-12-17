@@ -77,7 +77,7 @@ def store_file_to_library(src: Path) -> storage.StoredFile:
     """Синхронный потоковый перенос файла в хранилище с именем по sha256."""
     ext = src.suffix.lower()
     digest = hashlib.sha256()
-    tmp = storage.base_dir() / f".tmp-{uuid.uuid4().hex}"
+    tmp = storage.ensure_writable_base() / f".tmp-{uuid.uuid4().hex}"
     size = 0
     try:
         with src.open("rb") as fin, tmp.open("wb") as fout:
@@ -89,7 +89,7 @@ def store_file_to_library(src: Path) -> storage.StoredFile:
                 digest.update(chunk)
                 fout.write(chunk)
         sha = digest.hexdigest()
-        final = storage.base_dir() / f"{sha}{ext}"
+        final = storage.ensure_writable_base() / f"{sha}{ext}"
         if final.exists():
             tmp.unlink(missing_ok=True)
         else:

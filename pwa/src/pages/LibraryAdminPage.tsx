@@ -30,7 +30,9 @@ import ImageRoundedIcon from '@mui/icons-material/ImageRounded'
 import InsertDriveFileRoundedIcon from '@mui/icons-material/InsertDriveFileRounded'
 import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded'
 
-import type { InboxPreview, InboxPurgeResult, ImportResult, LibraryCategory, LibraryDocument, LibraryReindexResult } from '../api/types'
+import type { InboxPreview, InboxPurgeResult, ImportResult, LibraryCategory, 
+  LibraryDocument, LibraryReindexResult, LibraryStorageInfo 
+} from '../api/types'
 
 import { useNavigate } from 'react-router-dom'
 import { api, errorDetail } from '../api/client'
@@ -178,6 +180,17 @@ export default function LibraryAdminPage() {
   const [purgeConfirm, setPurgeConfirm] = useState(false)
   const [purgeBusy, setPurgeBusy] = useState(false)
   const [purgeResult, setPurgeResult] = useState<InboxPurgeResult | null>(null)
+
+  const [storageInfo, setStorageInfo] = useState<LibraryStorageInfo | null>(null)
+  const [storageBusy, setStorageBusy] = useState(false)
+
+  const checkStorage = async () => {
+    setStorageBusy(true); setError(null)
+    try {
+      const { data } = await api.get('/library/storage-info')
+      setStorageInfo(data)
+    } catch (e) { setError(errorDetail(e)) } finally { setStorageBusy(false) }
+  }
 
   const leftoverFiles = useMemo(
     () => (importPreview?.files ?? []).filter((f) => f.status !== 'ready'),
@@ -542,12 +555,61 @@ export default function LibraryAdminPage() {
             {reindexing ? 'Indexing…' : 'Index text for search'}
           </Button>
           <Button size="small" onClick={() => runReindex(true)} disabled={reindexing}>Re-index all</Button>
+          <Button size="small" onClick={checkStorage} disabled={storageBusy}>
+            {storageBusy ? 'Checking…' : 'Storage check'}
+          </Button>          
           {reindexing && <CircularProgress size={22} />}
           {reindexResult && (
             <Typography variant="body2" color="text.secondary">
               {reindexResult.extracted} indexed · {reindexResult.skipped} without text · {reindexResult.remaining} pending
             </Typography>
           )}
+          {storageInfo && (
+            <Box sx={{ width: '100%', mt: 1 }}>
+              {!storageInfo.library_mounted && (
+                <Alert severity="error" sx={{ mb: 1 }}>
+                  <b>Storage is not a mounted volume.</b> Files written now stay inside the container and
+                  will be destroyed on rebuild. Fix the bind mount in docker-compose, then restart.
+                  {storageInfo.require_mount && ' Writing is currently blocked to protect your data.'}
+                </Alert>
+              )}
+              {storageInfo.library_mounted && !storageInfo.library_writable && (
+                <Alert severity="error" sx={{ mb: 1 }}>Storage is mounted but not writable by the backend.</Alert>
+              )}
+              {!storageInfo.inbox_mount.mounted && (
+                <Alert severity="warning" sx={{ mb: 1 }}>
+                  Inbox is not a mounted volume — files uploaded over SFTP will not be visible to the backend.
+                </Alert>
+              )}
+              {storageInfo.library_mount.host_path && storageInfo.inbox_mount.host_path
+                && storageInfo.library_mount.host_path === storageInfo.inbox_mount.host_path && (
+                <Alert severity="error" sx={{ mb: 1 }}>
+                  Storage and inbox point to the <b>same server folder</b>. Import would delete your stored
+                  files. Give them separate folders in docker-compose.
+                </Alert>
+              )}
+              <Stack spacing={0.4}>
+                <Typography variant="body2">
+                  <b>Storage:</b> {storageInfo.file_count} file{storageInfo.file_count === 1 ? '' : 's'} · {formatBytes(storageInfo.total_bytes)}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                  on server: {storageInfo.library_mount.host_path ?? `${storageInfo.library_host_path} (declared, NOT mounted)`}
+                  {' '}· in container: {storageInfo.library_dir}
+                  {storageInfo.library_mount.source ? ` · ${storageInfo.library_mount.fs_type} @ ${storageInfo.library_mount.source}` : ''}
+                </Typography>
+                <Typography variant="body2">
+                  <b>Inbox:</b> {storageInfo.inbox_file_count} file{storageInfo.inbox_file_count === 1 ? '' : 's'}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                  on server: {storageInfo.inbox_mount.host_path ?? `${storageInfo.inbox_host_path} (declared, NOT mounted)`}
+                  {' '}· in container: {storageInfo.inbox_dir}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Names on disk are SHA-256 hashes; original names live in the database.
+                </Typography>
+              </Stack>
+            </Box>
+          )}       
         </Stack>
       </Paper>
 
@@ -1004,9 +1066,14 @@ export default function LibraryAdminPage() {
 
           {!importLoading && importPreview && (
             <Stack spacing={1.5} sx={{ mt: 1 }}>
-              <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
-                Server folder: {importPreview.inbox_dir}
-              </Typography>
+              <Box>
+                <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
+                  <b>Upload over SFTP to:</b> {importPreview.inbox_host_path}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                  Seen by the backend as {importPreview.inbox_dir} (inside the container)
+                </Typography>
+              </Box>
 
               {importPreview.files.length === 0 ? (
                 <Alert severity="info">

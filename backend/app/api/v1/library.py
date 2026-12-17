@@ -16,7 +16,7 @@ from app.schemas import (
     DocumentOut, DocumentPage, DocumentRevisionOut, DocumentUpdate, DocumentViewOut,
     LibraryCategory, LibraryReindexResult,
     InboxPreview, InboxFileOut, ImportResult, ImportItemResult, 
-    InboxPurgeRequest, InboxPurgeResult, InboxPurgeItem,
+    InboxPurgeRequest, InboxPurgeResult, InboxPurgeItem, LibraryStorageInfo,
 )
 from app.services import library_storage as storage
 from app.services.library_text import HEADLINE_OPTS, extract_text, prefix_tsquery
@@ -401,8 +401,16 @@ async def inbox_preview(
         ))
         if status == "ready":
             ready += 1
-    return InboxPreview(inbox_dir=str(library_import.inbox_dir()), files=items, ready_count=ready)
+    return InboxPreview(
+        inbox_dir=str(library_import.inbox_dir()),
+        inbox_host_path=settings.library_inbox_host_path,
+        files=items,
+        ready_count=ready,
+    )
 
+@router.get("/storage-info", response_model=LibraryStorageInfo)
+async def storage_info(_: User = Depends(require_admin)):
+    return LibraryStorageInfo(**await anyio.to_thread.run_sync(storage.storage_diagnostics))
 
 @router.post("/import", response_model=ImportResult)
 async def run_import(

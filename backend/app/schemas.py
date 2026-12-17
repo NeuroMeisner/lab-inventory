@@ -509,6 +509,7 @@ class InboxFileOut(BaseModel):
 
 class InboxPreview(BaseModel):
     inbox_dir: str
+    inbox_host_path: str
     files: list[InboxFileOut]
     ready_count: int
 
@@ -543,3 +544,26 @@ class InboxPurgeResult(BaseModel):
     failed: int
     freed_bytes: int
     items: list[InboxPurgeItem]
+
+class MountDetailsOut(BaseModel):
+    mounted: bool
+    mount_point: str | None
+    host_path: str | None
+    source: str | None
+    fs_type: str | None
+
+class LibraryStorageInfo(BaseModel):
+    library_dir: str
+    library_host_path: str
+    inbox_dir: str
+    inbox_host_path: str
+    library_exists: bool
+    library_writable: bool
+    library_mounted: bool
+    file_count: int
+    total_bytes: int
+    inbox_exists: bool
+    inbox_file_count: int
+    require_mount: bool
+    library_mount: MountDetailsOut
+    inbox_mount: MountDetailsOut

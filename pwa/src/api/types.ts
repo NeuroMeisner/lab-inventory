@@ -282,6 +282,7 @@ export interface InboxFile {
 
 export interface InboxPreview {
   inbox_dir: string
+  inbox_host_path: string
   files: InboxFile[]
   ready_count: number
 }
@@ -317,4 +318,29 @@ export interface InboxPurgeResult {
   failed: number
   freed_bytes: number
   items: InboxPurgeItem[]
+}
+
+export interface MountDetails {
+  mounted: boolean
+  mount_point: string | null
+  host_path: string | null
+  source: string | null
+  fs_type: string | null
+}
+
+export interface LibraryStorageInfo {
+  library_dir: string
+  library_host_path: string
+  inbox_dir: string
+  inbox_host_path: string
+  library_exists: boolean
+  library_writable: boolean
+  library_mounted: boolean
+  file_count: number
+  total_bytes: number
+  inbox_exists: boolean
+  inbox_file_count: number
+  require_mount: boolean
+  library_mount: MountDetails
+  inbox_mount: MountDetails
 }

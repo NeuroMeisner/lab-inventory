@@ -99,3 +99,14 @@ async def _clean_db(_engine):
             "inventory_lines, inventory_sessions, document_views, document_revisions, documents "
             "RESTART IDENTITY CASCADE"
         ))
+
+@pytest.fixture(autouse=True)
+def _library_test_storage(monkeypatch):
+    """Тесты пишут во временный каталог, а не в примонтированный том.
+
+    В проде LIBRARY_REQUIRE_MOUNT=true защищает от записи внутрь контейнера;
+    в тестах этой защиты быть не должно, иначе все загрузки дают 409.
+    """
+    from app.config import settings
+    monkeypatch.setattr(settings, "library_require_mount", False)
+    monkeypatch.setattr(settings, "library_use_accel", False)
