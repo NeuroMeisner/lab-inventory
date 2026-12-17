@@ -11,6 +11,7 @@ async def lib(tmp_path, monkeypatch):
     from app.config import settings
     monkeypatch.setattr(settings, "library_dir", str(tmp_path))
     monkeypatch.setattr(settings, "library_use_accel", False)
+    monkeypatch.setattr(settings, "library_require_mount", False)
     return tmp_path
 
 

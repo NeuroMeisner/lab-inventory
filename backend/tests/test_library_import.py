@@ -14,6 +14,7 @@ async def libenv(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "library_dir", str(tmp_path / "store"))
     monkeypatch.setattr(settings, "library_inbox_dir", str(tmp_path / "inbox"))
     monkeypatch.setattr(settings, "library_use_accel", False)
+    monkeypatch.setattr(settings, "library_require_mount", False)
     return tmp_path
 
 
