@@ -302,3 +302,19 @@ export interface ImportResult {
   indexed: number
   items: ImportItemResult[]
 }
+
+export interface InboxPurgeItem {
+  rel_path: string
+  file_name: string
+  category: string
+  size_bytes: number
+  status: 'deleted' | 'error'
+  reason: string | null
+}
+
+export interface InboxPurgeResult {
+  deleted: number
+  failed: number
+  freed_bytes: number
+  items: InboxPurgeItem[]
+}

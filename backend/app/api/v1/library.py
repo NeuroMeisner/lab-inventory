@@ -15,7 +15,8 @@ from app.services import library_import
 from app.schemas import (
     DocumentOut, DocumentPage, DocumentRevisionOut, DocumentUpdate, DocumentViewOut,
     LibraryCategory, LibraryReindexResult,
-    InboxPreview, InboxFileOut, ImportResult, ImportItemResult,
+    InboxPreview, InboxFileOut, ImportResult, ImportItemResult, 
+    InboxPurgeRequest, InboxPurgeResult, InboxPurgeItem,
 )
 from app.services import library_storage as storage
 from app.services.library_text import HEADLINE_OPTS, extract_text, prefix_tsquery
@@ -481,6 +482,57 @@ async def run_import(
     return ImportResult(
         created=created, skipped=skipped, failed=failed, indexed=indexed, items=results,
     )
+
+@router.post("/import/purge", response_model=InboxPurgeResult)
+async def purge_inbox(
+    payload: InboxPurgeRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Удаляет из приёмной зоны файлы, которые импортёр всё равно не примет.
+
+    Статусы пересчитываются на сервере в момент удаления — клиент не передаёт
+    пути и не может повлиять на выбор файлов. Файлы 'ready' не удаляются.
+    """
+    requested = set(payload.statuses) & library_import.PURGEABLE
+    if not requested:
+        raise HTTPException(
+            status_code=400,
+            detail="Only unsupported, too_large and duplicate files can be removed",
+        )
+
+    files = library_import.scan_files()
+    existing = set((await db.execute(select(Document.file_name))).scalars().all())
+
+    deleted = failed = freed = 0
+    items: list[InboxPurgeItem] = []
+
+    for f in files:
+        status, reason = library_import.classify(f, existing)
+        if status not in requested:
+            continue
+        try:
+            size = await anyio.to_thread.run_sync(library_import.delete_inbox_file, f.rel_path)
+            deleted += 1
+            freed += size
+            items.append(InboxPurgeItem(
+                rel_path=f.rel_path, file_name=f.file_name, category=f.category,
+                size_bytes=f.size_bytes, status="deleted", reason=reason,
+            ))
+        except Exception as exc:  # noqa: BLE001 — отчёт по каждому файлу
+            failed += 1
+            items.append(InboxPurgeItem(
+                rel_path=f.rel_path, file_name=f.file_name, category=f.category,
+                size_bytes=f.size_bytes, status="error", reason=str(exc),
+            ))
+
+    library_import.cleanup_empty_dirs()
+    db.add(AuditLog(
+        entity_type="library", field_name="inbox_purge",
+        new_value=f"{deleted} files, {freed} bytes", changed_by_id=admin.id,
+    ))
+    await db.commit()
+    return InboxPurgeResult(deleted=deleted, failed=failed, freed_bytes=freed, items=items)
 
 @router.delete("/documents/{doc_id}", status_code=204)
 async def archive_document(

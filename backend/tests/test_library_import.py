@@ -87,3 +87,47 @@ async def test_import_requires_admin(client, libenv):
     assert r.status_code == 403
     r = await client.post("/api/v1/library/import", headers=user)
     assert r.status_code == 403
+
+async def test_purge_removes_leftovers_and_keeps_ready(client, libenv):
+    admin = await login(client, "admin@lab.test")
+    _mk(libenv, "Protocols/pcr_setup.md", MD)
+    _mk(libenv, "Bad/tool.exe", b"MZ")
+    _mk(libenv, "Books/chemistry.pdf", PDF)
+    await client.post("/api/v1/library/import", headers=admin)
+
+    # после импорта в приёмной зоне остался только .exe
+    _mk(libenv, "Books/chemistry.pdf", PDF)  # станет duplicate
+    r = await client.post("/api/v1/library/import/purge", json={}, headers=admin)
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["deleted"] == 2
+    assert res["failed"] == 0
+    assert res["freed_bytes"] > 0
+    assert not (libenv / "inbox" / "Bad" / "tool.exe").exists()
+    assert not (libenv / "inbox" / "Books" / "chemistry.pdf").exists()
+
+
+async def test_purge_never_touches_ready_files(client, libenv):
+    admin = await login(client, "admin@lab.test")
+    _mk(libenv, "Protocols/keep_me.md", MD)
+    _mk(libenv, "Bad/tool.exe", b"MZ")
+
+    r = await client.post("/api/v1/library/import/purge", json={}, headers=admin)
+    assert r.json()["deleted"] == 1
+    assert (libenv / "inbox" / "Protocols" / "keep_me.md").exists()
+
+
+async def test_purge_rejects_ready_status(client, libenv):
+    admin = await login(client, "admin@lab.test")
+    _mk(libenv, "Protocols/keep_me.md", MD)
+    r = await client.post("/api/v1/library/import/purge",
+                          json={"statuses": ["ready"]}, headers=admin)
+    assert r.status_code == 400
+    assert (libenv / "inbox" / "Protocols" / "keep_me.md").exists()
+
+
+async def test_purge_requires_admin(client, libenv):
+    await login(client, "admin@lab.test")
+    user = await login(client, "user@lab.test")
+    r = await client.post("/api/v1/library/import/purge", json={}, headers=user)
+    assert r.status_code == 403

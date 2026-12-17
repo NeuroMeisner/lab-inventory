@@ -526,3 +526,20 @@ class ImportResult(BaseModel):
     failed: int
     indexed: int
     items: list[ImportItemResult]
+
+class InboxPurgeRequest(BaseModel):
+    statuses: list[str] = Field(default_factory=lambda: ["unsupported", "too_large", "duplicate"])
+
+class InboxPurgeItem(BaseModel):
+    rel_path: str
+    file_name: str
+    category: str
+    size_bytes: int
+    status: str
+    reason: str | None
+
+class InboxPurgeResult(BaseModel):
+    deleted: int
+    failed: int
+    freed_bytes: int
+    items: list[InboxPurgeItem]

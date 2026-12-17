@@ -30,7 +30,7 @@ import ImageRoundedIcon from '@mui/icons-material/ImageRounded'
 import InsertDriveFileRoundedIcon from '@mui/icons-material/InsertDriveFileRounded'
 import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded'
 
-import type { InboxPreview, ImportResult, LibraryCategory, LibraryDocument, LibraryReindexResult } from '../api/types'
+import type { InboxPreview, InboxPurgeResult, ImportResult, LibraryCategory, LibraryDocument, LibraryReindexResult } from '../api/types'
 
 import { useNavigate } from 'react-router-dom'
 import { api, errorDetail } from '../api/client'
@@ -175,6 +175,18 @@ export default function LibraryAdminPage() {
   const [importLoading, setImportLoading] = useState(false)
   const [importBusy, setImportBusy] = useState(false)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
+  const [purgeConfirm, setPurgeConfirm] = useState(false)
+  const [purgeBusy, setPurgeBusy] = useState(false)
+  const [purgeResult, setPurgeResult] = useState<InboxPurgeResult | null>(null)
+
+  const leftoverFiles = useMemo(
+    () => (importPreview?.files ?? []).filter((f) => f.status !== 'ready'),
+    [importPreview],
+  )
+  const leftoverBytes = useMemo(
+    () => leftoverFiles.reduce((s, f) => s + f.size_bytes, 0),
+    [leftoverFiles],
+  )
 
   const runReindex = async (force = false) => {
     setReindexing(true); setError(null)
@@ -185,12 +197,16 @@ export default function LibraryAdminPage() {
     } catch (e) { setError(errorDetail(e)) } finally { setReindexing(false) }
   }
 
+  const rescanInbox = async () => {
+    const { data } = await api.get('/library/import/preview')
+    setImportPreview(data)
+  }
+
   const openImport = async () => {
-    setImportOpen(true); setImportResult(null); setImportLoading(true); setError(null)
-    try {
-      const { data } = await api.get('/library/import/preview')
-      setImportPreview(data)
-    } catch (e) { setError(errorDetail(e)); setImportOpen(false) }
+    setImportOpen(true); setImportResult(null); setPurgeResult(null)
+    setImportLoading(true); setError(null)
+    try { await rescanInbox() }
+    catch (e) { setError(errorDetail(e)); setImportOpen(false) }
     finally { setImportLoading(false) }
   }
 
@@ -201,13 +217,29 @@ export default function LibraryAdminPage() {
       setImportResult(data)
       setNotice(`Import: ${data.created} added, ${data.skipped} skipped, ${data.failed} failed`)
       loadCategories(); await reload()
+      try { await rescanInbox() } catch { /* список обновится кнопкой Rescan */ }
     } catch (e) { setError(errorDetail(e)) }
     finally { setImportBusy(false) }
   }
 
+  const runPurge = async () => {
+    setPurgeBusy(true); setError(null)
+    try {
+      const { data } = await api.post('/library/import/purge', {
+        statuses: ['unsupported', 'too_large', 'duplicate'],
+      })
+      setPurgeResult(data)
+      setNotice(`Removed ${data.deleted} file${data.deleted === 1 ? '' : 's'} · ${formatBytes(data.freed_bytes)} freed`)
+      setPurgeConfirm(false)
+      try { await rescanInbox() } catch { /* список обновится кнопкой Rescan */ }
+    } catch (e) { setError(errorDetail(e)) }
+    finally { setPurgeBusy(false) }
+  }
+
   const closeImport = () => {
-    if (importBusy) return
-    setImportOpen(false); setImportPreview(null); setImportResult(null)
+    if (importBusy || purgeBusy) return
+    setImportOpen(false); setImportPreview(null)
+    setImportResult(null); setPurgeResult(null)
   }
 
   const folderOptions = useMemo(
@@ -986,7 +1018,18 @@ export default function LibraryAdminPage() {
                   <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
                     <Chip size="small" color="success" label={`${importPreview.ready_count} ready`} />
                     <Chip size="small" variant="outlined" label={`${importPreview.files.length} found`} />
+                    {leftoverFiles.length > 0 && (
+                      <Chip size="small" color="warning" label={`${leftoverFiles.length} leftover · ${formatBytes(leftoverBytes)}`} />
+                    )}
                   </Stack>
+
+                  {purgeResult && (
+                    <Alert severity={purgeResult.failed > 0 ? 'warning' : 'success'}>
+                      Removed <b>{purgeResult.deleted}</b> file{purgeResult.deleted === 1 ? '' : 's'} ·
+                      freed <b>{formatBytes(purgeResult.freed_bytes)}</b>
+                      {purgeResult.failed > 0 && <> · failed <b>{purgeResult.failed}</b></>}
+                    </Alert>
+                  )}
 
                   <Stack spacing={0.75} sx={{ maxHeight: 340, overflow: 'auto', pr: 0.5, ...scrollbar }}>
                     {importPreview.files.map((f) => (
@@ -1056,16 +1099,63 @@ export default function LibraryAdminPage() {
             </Stack>
           )}
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={openImport} disabled={importLoading || importBusy}>Rescan</Button>
+        <DialogActions sx={{ px: 3, pb: 2, flexWrap: 'wrap', gap: 1 }}>
+          <Button onClick={openImport} disabled={importLoading || importBusy || purgeBusy}>Rescan</Button>
+          {leftoverFiles.length > 0 && (
+            <Button
+              color="warning" startIcon={<DeleteRoundedIcon />}
+              onClick={() => setPurgeConfirm(true)}
+              disabled={importLoading || importBusy || purgeBusy}
+            >
+              {purgeBusy ? 'Removing…' : `Remove leftovers (${leftoverFiles.length})`}
+            </Button>
+          )}
           <Box sx={{ flex: 1 }} />
-          <Button onClick={closeImport} disabled={importBusy}>Close</Button>
+          <Button onClick={closeImport} disabled={importBusy || purgeBusy}>Close</Button>
           <Button
             variant="contained" startIcon={<FolderOpenRoundedIcon />}
-            disabled={importLoading || importBusy || !importPreview || importPreview.ready_count === 0}
+            disabled={importLoading || importBusy || purgeBusy || !importPreview || importPreview.ready_count === 0}
             onClick={runImport}
           >
             {importBusy ? 'Importing…' : `Import ${importPreview?.ready_count ?? 0}`}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={purgeConfirm} onClose={() => { if (!purgeBusy) setPurgeConfirm(false) }} fullWidth maxWidth="sm">
+        <DialogTitle>Remove {leftoverFiles.length} leftover file{leftoverFiles.length === 1 ? '' : 's'}?</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1.5} sx={{ mt: 1 }}>
+            <Alert severity="warning">
+              These files are permanently deleted from the server inbox — {formatBytes(leftoverBytes)} will be freed.
+              Files marked <b>ready</b> are never touched. Documents already in the library are not affected.
+            </Alert>
+            <Stack spacing={0.75} sx={{ maxHeight: 300, overflow: 'auto', pr: 0.5, ...scrollbar }}>
+              {leftoverFiles.map((f) => (
+                <Box key={f.rel_path} sx={{ p: 1.25, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+                  <Stack direction="row" spacing={1} alignItems="flex-start">
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="body2" fontWeight={700} sx={{ wordBreak: 'break-word' }}>
+                        {f.file_name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {f.category} · {formatBytes(f.size_bytes)}{f.reason ? ` · ${f.reason}` : ''}
+                      </Typography>
+                    </Box>
+                    <Chip
+                      size="small"
+                      color={f.status === 'too_large' ? 'error' : f.status === 'unsupported' ? 'warning' : 'default'}
+                      label={f.status}
+                    />
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setPurgeConfirm(false)} disabled={purgeBusy}>Keep files</Button>
+          <Button color="error" variant="contained" startIcon={<DeleteRoundedIcon />} onClick={runPurge} disabled={purgeBusy}>
+            {purgeBusy ? 'Removing…' : `Delete ${leftoverFiles.length}`}
           </Button>
         </DialogActions>
       </Dialog>

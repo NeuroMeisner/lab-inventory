@@ -1,8 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '@mui/material'
 import { theme } from './theme'
-import ProtectedRoute from './components/ProtectedRoute'
 import ErrorBoundary from './components/ErrorBoundary'
+import ProtectedRoute from './components/ProtectedRoute'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import Search from './pages/Search'
@@ -28,8 +28,8 @@ import InventorySessionPage from './pages/InventorySessionPage'
 export default function App() {
   return (
     <ThemeProvider theme={theme}>
-      <BrowserRouter>
-        <ErrorBoundary>
+      <ErrorBoundary>
+        <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route element={<ProtectedRoute />}>
@@ -56,8 +56,8 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </ErrorBoundary>
-      </BrowserRouter>
+        </BrowserRouter>
+      </ErrorBoundary>
     </ThemeProvider>
   )
 }

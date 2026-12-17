@@ -5,6 +5,7 @@ import App from './App'
 import { useOutboxStore, startOutboxTimer } from './store/outbox'
 import { initKeycloak } from './utils/keycloak'
 import { useAuthStore } from './store/auth'
+import { installCrashGuard } from './utils/crashGuard'
 
 registerSW({ immediate: true })
 
@@ -15,7 +16,7 @@ async function bootstrap() {
   } catch (error) {
     console.error('Auth bootstrap failed', error)
   }
-
+  installCrashGuard()
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <App />

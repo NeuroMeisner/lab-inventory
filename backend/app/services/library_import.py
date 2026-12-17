@@ -4,6 +4,7 @@
 Имя папки верхнего уровня становится категорией документа.
 Файлы в корне приёмной зоны попадают в категорию «Other».
 """
+import os
 import hashlib
 import shutil
 import uuid
@@ -13,6 +14,7 @@ from pathlib import Path
 from app.config import settings
 from app.services import library_storage as storage
 
+PURGEABLE = {"unsupported", "too_large", "duplicate"}
 
 @dataclass
 class InboxFile:
@@ -115,3 +117,19 @@ def cleanup_empty_dirs() -> None:
             d.rmdir()
         except OSError:
             pass
+
+def delete_inbox_file(rel_path: str) -> int:
+    """Удаляет файл приёмной зоны, возвращает освобождённые байты.
+
+    Путь берётся только из собственного сканирования; дополнительная проверка
+    гарантирует, что удалить что-то вне приёмной зоны невозможно.
+    """
+    root = inbox_dir().resolve()
+    target = (root / rel_path).resolve()
+    if not str(target).startswith(str(root) + os.sep):
+        raise ValueError("Path escapes the inbox directory")
+    if not target.is_file():
+        return 0
+    size = target.stat().st_size
+    target.unlink()
+    return size

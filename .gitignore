@@ -27,11 +27,11 @@ infra/certs/*.key
 infra/certs/*.srl
 
 # ===== Библиотека =====
-# library_data/
-# library_demo_data/
-# library_inbox/
-# library_inbox_demo/
-library*/*.*
+library_data/*
+library_demo_data/*
+library_inbox/*
+library_inbox_demo/*
+
 
 # ===== Логи и временные файлы =====
 *.log
