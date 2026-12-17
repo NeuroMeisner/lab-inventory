@@ -952,16 +952,22 @@ export default function LibraryAdminPage() {
         </DialogActions>
       </Dialog>
       <LibraryActivity />
-      <Dialog open={importOpen} onClose={closeImport} fullWidth maxWidth="md">
+      <Dialog open={importOpen} onClose={closeImport} fullWidth maxWidth="sm">
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <FolderOpenRoundedIcon fontSize="small" /> Import from inbox
         </DialogTitle>
         <DialogContent>
           {importLoading && (
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ py: 2 }}>
+            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 3 }}>
               <CircularProgress size={22} />
-              <Typography variant="body2" color="text.secondary">Scanning inbox…</Typography>
+              <Typography variant="body2" color="text.secondary">Scanning the inbox on the server…</Typography>
             </Stack>
+          )}
+
+          {!importLoading && !importPreview && (
+            <Alert severity="warning" sx={{ mt: 1 }}>
+              Could not read the inbox. Close this window and try again.
+            </Alert>
           )}
 
           {!importLoading && importPreview && (
@@ -970,59 +976,96 @@ export default function LibraryAdminPage() {
                 Server folder: {importPreview.inbox_dir}
               </Typography>
 
-              {importPreview.files.length === 0 && (
+              {importPreview.files.length === 0 ? (
                 <Alert severity="info">
-                  The inbox is empty. Upload files over SFTP into per-category folders, then import.
+                  The inbox is empty. Upload files over SFTP into per-category folders
+                  (Books, Protocols, Instruments…), then press Rescan.
                 </Alert>
-              )}
+              ) : (
+                <>
+                  <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                    <Chip size="small" color="success" label={`${importPreview.ready_count} ready`} />
+                    <Chip size="small" variant="outlined" label={`${importPreview.files.length} found`} />
+                  </Stack>
 
-              {importPreview.files.length > 0 && (
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>File</TableCell>
-                      <TableCell>Folder</TableCell>
-                      <TableCell align="right">Size</TableCell>
-                      <TableCell align="center">Status</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
+                  <Stack spacing={0.75} sx={{ maxHeight: 340, overflow: 'auto', pr: 0.5, ...scrollbar }}>
                     {importPreview.files.map((f) => (
-                      <TableRow key={f.rel_path} hover>
-                        <TableCell sx={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.file_name}>
-                          {f.file_name}
-                        </TableCell>
-                        <TableCell>{f.category}</TableCell>
-                        <TableCell align="right">{formatBytes(f.size_bytes)}</TableCell>
-                        <TableCell align="center">
+                      <Box
+                        key={f.rel_path}
+                        sx={{
+                          p: 1.25, borderRadius: 2, border: '1px solid', borderColor: 'divider',
+                          bgcolor: f.status === 'ready' ? 'background.paper' : 'action.hover',
+                        }}
+                      >
+                        <Stack direction="row" spacing={1} alignItems="flex-start">
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Typography variant="body2" fontWeight={700} sx={{ wordBreak: 'break-word' }}>
+                              {f.file_name}
+                            </Typography>
+                            <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 0.25 }}>
+                              <Chip size="small" variant="outlined" icon={<FolderRoundedIcon />} label={f.category} />
+                              <Typography variant="caption" color="text.secondary">
+                                {formatBytes(f.size_bytes)}
+                              </Typography>
+                            </Stack>
+                            {f.reason && (
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                {f.reason}
+                              </Typography>
+                            )}
+                          </Box>
                           {f.status === 'ready' && <Chip size="small" color="success" label="ready" />}
                           {f.status === 'duplicate' && <Chip size="small" label="duplicate" />}
                           {f.status === 'unsupported' && <Chip size="small" color="warning" label="unsupported" />}
                           {f.status === 'too_large' && <Chip size="small" color="error" label="too large" />}
-                        </TableCell>
-                      </TableRow>
+                        </Stack>
+                      </Box>
                     ))}
-                  </TableBody>
-                </Table>
+                  </Stack>
+                </>
               )}
 
               {importResult && (
-                <Alert severity={importResult.failed > 0 ? 'warning' : 'success'}>
-                  Created <b>{importResult.created}</b> · skipped <b>{importResult.skipped}</b> ·
-                  failed <b>{importResult.failed}</b> · text indexed in <b>{importResult.indexed}</b>
-                </Alert>
+                <>
+                  <Divider />
+                  <Alert severity={importResult.failed > 0 ? 'warning' : 'success'}>
+                    Created <b>{importResult.created}</b> · skipped <b>{importResult.skipped}</b> ·
+                    failed <b>{importResult.failed}</b> · text indexed in <b>{importResult.indexed}</b>
+                  </Alert>
+                  <Stack spacing={0.5} sx={{ maxHeight: 200, overflow: 'auto', pr: 0.5, ...scrollbar }}>
+                    {importResult.items.map((it) => (
+                      <Stack key={it.rel_path} direction="row" spacing={1} alignItems="center">
+                        <Chip
+                          size="small"
+                          color={it.status === 'created' ? 'success' : it.status === 'error' ? 'error' : 'default'}
+                          label={it.status}
+                        />
+                        <Typography variant="caption" sx={{ flex: 1, minWidth: 0 }} noWrap title={it.file_name}>
+                          {it.file_name}
+                        </Typography>
+                        {it.reason && (
+                          <Typography variant="caption" color="text.secondary" noWrap sx={{ maxWidth: 140 }} title={it.reason}>
+                            {it.reason}
+                          </Typography>
+                        )}
+                      </Stack>
+                    ))}
+                  </Stack>
+                </>
               )}
             </Stack>
           )}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={openImport} disabled={importLoading || importBusy}>Rescan</Button>
+          <Box sx={{ flex: 1 }} />
           <Button onClick={closeImport} disabled={importBusy}>Close</Button>
           <Button
             variant="contained" startIcon={<FolderOpenRoundedIcon />}
             disabled={importLoading || importBusy || !importPreview || importPreview.ready_count === 0}
             onClick={runImport}
           >
-            {importBusy ? 'Importing…' : `Import ${importPreview?.ready_count ?? 0} file${(importPreview?.ready_count ?? 0) === 1 ? '' : 's'}`}
+            {importBusy ? 'Importing…' : `Import ${importPreview?.ready_count ?? 0}`}
           </Button>
         </DialogActions>
       </Dialog>
