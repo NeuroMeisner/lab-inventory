@@ -209,3 +209,64 @@ export interface InventoryCloseResult {
   corrections_applied: number
   skipped: number
 }
+
+export interface LibraryDocument {
+  id: number
+  title: string
+  category: string
+  description: string | null
+  tags: string[] | null
+  file_name: string
+  mime_type: string
+  size_bytes: number
+  sha256: string
+  version: number
+  is_archived: boolean
+  uploaded_by_id: number | null
+  created_at: string
+  updated_at: string
+  snippet?: string | null
+  content_match?: boolean
+}
+
+export interface LibraryDocumentPage {
+  items: LibraryDocument[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface LibraryCategory {
+  category: string
+  count: number
+}
+
+export interface LibraryRevision {
+  id: number
+  version: number
+  file_name: string
+  mime_type: string
+  size_bytes: number
+  sha256: string
+  note: string | null
+  uploaded_by_id: number | null
+  uploaded_at: string
+}
+
+export interface LibraryView {
+  id: number
+  document_id: number
+  document_title: string | null
+  user_id: number | null
+  user_name: string | null
+  kind: 'view' | 'download'
+  version: number
+  viewed_at: string
+}
+
+export interface LibraryReindexResult {
+  processed: number
+  extracted: number
+  skipped: number
+  remaining: number
+}

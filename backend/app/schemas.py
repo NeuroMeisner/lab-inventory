@@ -433,3 +433,67 @@ class InventoryCloseResult(BaseModel):
     status: str
     corrections_applied: int
     skipped: int
+
+# ---------- Library ----------
+class DocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    title: str
+    category: str
+    description: str | None
+    tags: list[str] | None
+    file_name: str
+    mime_type: str
+    size_bytes: int
+    sha256: str
+    version: int
+    is_archived: bool
+    uploaded_by_id: int | None
+    created_at: datetime
+    updated_at: datetime
+    snippet: str | None = None
+    content_match: bool = False
+
+class DocumentPage(BaseModel):
+    items: list[DocumentOut]
+    total: int
+    limit: int
+    offset: int
+
+class DocumentUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    category: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = None
+    tags: list[str] | None = None
+
+class DocumentRevisionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    version: int
+    file_name: str
+    mime_type: str
+    size_bytes: int
+    sha256: str
+    note: str | None
+    uploaded_by_id: int | None
+    uploaded_at: datetime
+
+class LibraryCategory(BaseModel):
+    category: str
+    count: int
+
+class DocumentViewOut(BaseModel):
+    id: int
+    document_id: int
+    document_title: str | None
+    user_id: int | None
+    user_name: str | None
+    kind: str
+    version: int
+    viewed_at: datetime
+
+class LibraryReindexResult(BaseModel):
+    processed: int
+    extracted: int
+    skipped: int
+    remaining: int

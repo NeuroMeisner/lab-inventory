@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     dev_mode_allowed_emails: str = ""
     google_client_id: str = ""
 
+    library_dir: str = "/data/library"
+    library_max_mb: int = 50
+    library_max_djvu_mb: int = 300
+    library_use_accel: bool = True
+    library_accel_prefix: str = "/library-files/"
+
     @property
     def dev_mode_allowed_ips_list(self) -> list[str]:
         return [s.strip() for s in self.dev_mode_allowed_ips.split(",") if s.strip()]

@@ -170,6 +170,7 @@ export default function LocationsPanel() {
   )
 
   const narrow = { padding: 'checkbox' as const }
+  const compactBtn = { minWidth: 36, minHeight: 36, width: 36, height: 36 } as const
 
   return (
     <Stack spacing={2}>
@@ -245,7 +246,7 @@ export default function LocationsPanel() {
                   <TableCell align="center" sx={narrow}>Sect.</TableCell>
                   <TableCell>Note</TableCell>
                   <TableCell align="center" sx={narrow}>Packages</TableCell>
-                  <TableCell align="center" sx={narrow}>
+                  <TableCell align="center" sx={{ ...narrow, width: 44 }}>
                     <Tooltip title="Actions">
                       <TuneIcon fontSize="small" sx={{ display: 'block', mx: 'auto', color: 'text.secondary' }} />
                     </Tooltip>
@@ -262,7 +263,10 @@ export default function LocationsPanel() {
                     <TableCell align="center" sx={narrow}>{loc.shelf_count}</TableCell>
                     <TableCell align="center" sx={narrow}>{loc.has_sections ? 'A/B/C' : '—'}</TableCell>
                     <TableCell
-                      sx={{ maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                      sx={{
+                        maxWidth: { xs: 72, sm: 130 },
+                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                      }}
                       title={loc.note ?? ''}
                     >
                       {loc.note ?? '—'}
@@ -272,15 +276,20 @@ export default function LocationsPanel() {
                         ? <Chip size="small" color="primary" label={loc.package_count} />
                         : <Typography variant="body2" color="text.disabled">0</Typography>}
                     </TableCell>
-                    <TableCell align="center" sx={narrow}>
-                      <Stack direction="row" spacing={0} justifyContent="center">
-                        <Tooltip title="Print label">
-                          <IconButton size="small" onClick={() => openPrintForRow(loc)}>
+                    <TableCell align="center" sx={{ ...narrow, width: 44 }}>
+                      <Stack
+                        direction={{ xs: 'column', sm: 'row' }}
+                        spacing={0}
+                        alignItems="center"
+                        justifyContent="center"
+                      >
+                        <Tooltip title="Print label" placement="left">
+                          <IconButton size="small" sx={compactBtn} onClick={() => openPrintForRow(loc)}>
                             <PrintIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Edit">
-                          <IconButton size="small" onClick={() => {
+                        <Tooltip title="Edit" placement="left">
+                          <IconButton size="small" sx={compactBtn} onClick={() => {
                             setEditItem(loc)
                             setEditPreview(false)
                             setEditForm({
@@ -292,8 +301,8 @@ export default function LocationsPanel() {
                             <EditIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Delete">
-                          <IconButton size="small" onClick={() => setDeleteItem(loc)}>
+                        <Tooltip title="Delete" placement="left">
+                          <IconButton size="small" sx={compactBtn} onClick={() => setDeleteItem(loc)}>
                             <DeleteIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>

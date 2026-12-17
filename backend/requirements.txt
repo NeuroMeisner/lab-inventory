@@ -12,3 +12,5 @@ APScheduler
 pytest
 pytest-asyncio
 cryptography>=44
+python-multipart>=0.0.9
+pypdf>=4.2.0

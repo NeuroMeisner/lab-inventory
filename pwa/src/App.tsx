@@ -19,6 +19,10 @@ import LinkAccounts from './pages/LinkAccounts'
 import Admin from './pages/Admin'
 import StorageMapPage from './pages/StorageMapPage'
 import LocationsPanel from './components/LocationsPanel'
+import LibraryPage from './pages/LibraryPage'
+import LibraryAdminPage from './pages/LibraryAdminPage'
+import InventoryPage from './pages/InventoryPage'
+import InventorySessionPage from './pages/InventorySessionPage'
 
 export default function App() {
   return (
@@ -31,7 +35,10 @@ export default function App() {
             <Route path="/search" element={<Search />} />
             <Route path="/scan" element={<ScanPage />} />
             <Route path="/location/:code" element={<LocationPage />} /> 
-            <Route path="/map" element={<StorageMapPage />} />                       
+            <Route path="/map" element={<StorageMapPage />} />    
+            <Route path="/library" element={<LibraryPage />} />   
+            <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/inventory/:id" element={<InventorySessionPage />} />  
             <Route path="/register" element={<Register />} />
             <Route path="/relocate" element={<Relocate />} />
             <Route path="/open" element={<OpenPackage />} />
@@ -42,7 +49,8 @@ export default function App() {
             <Route path="/my-packages" element={<MyPackages />} />
             <Route path="/link-telegram" element={<LinkAccounts />} />
             <Route path="/admin" element={<Admin />} />
-            <Route path="/admin/locations" element={<LocationsPanel />} />            
+            <Route path="/admin/locations" element={<LocationsPanel />} />   
+            <Route path="/admin/library" element={<LibraryAdminPage />} />      
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
